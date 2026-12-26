@@ -6,6 +6,44 @@
 
   const Sim = window.EstateSim;
   const SAVE_KEY = "estate_desk_save_v1";
+  const THEME_KEY = "estate_desk_theme_v1";
+  const mediaLight = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+
+  function loadThemePref() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === "light" || saved === "dark" || saved === "system") {
+        return saved;
+      }
+    } catch (_) {
+      // Ignore storage errors.
+    }
+    return "system";
+  }
+
+  function resolveTheme(pref) {
+    if (pref === "light" || pref === "dark") {
+      return pref;
+    }
+    return mediaLight && mediaLight.matches ? "light" : "dark";
+  }
+
+  let themePref = loadThemePref();
+
+  function applyTheme(pref) {
+    themePref = pref;
+    const effective = resolveTheme(pref);
+    document.documentElement.setAttribute("data-theme", effective);
+    const sel = document.getElementById("theme-select");
+    if (sel) {
+      sel.value = pref;
+    }
+    try {
+      localStorage.setItem(THEME_KEY, pref);
+    } catch (_) {
+      // Ignore storage errors.
+    }
+  }
 
   function loadSavedState() {
     try {
@@ -489,8 +527,13 @@
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const cCyan = isLight ? "#0284c7" : "#38bdf8";
+    const cEmerald = isLight ? "#059669" : "#10b981";
+    const cGrid = isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(148, 163, 184, 0.12)";
+
     // Horizontal gridlines
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+    ctx.strokeStyle = cGrid;
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = padT + (plotH * i) / 4;
@@ -525,10 +568,10 @@
       const y = padT + (plotH * i) / 4;
       const nwTick = maxNw - ((maxNw - minNw) * i) / 4;
       const cfTick = maxCf - ((maxCf - minCf) * i) / 4;
-      ctx.fillStyle = "#38bdf8";
+      ctx.fillStyle = cCyan;
       ctx.textAlign = "right";
       ctx.fillText(nwTick >= 1000000 ? `$${(nwTick / 1000000).toFixed(2)}M` : `$${Math.round(nwTick / 1000)}k`, padL - 6, y + 3);
-      ctx.fillStyle = "#10b981";
+      ctx.fillStyle = cEmerald;
       ctx.textAlign = "left";
       ctx.fillText(`${cfTick >= 0 ? "+" : "-"}$${Math.abs(Math.round(cfTick)).toLocaleString()}`, w - padR + 6, y + 3);
     }
@@ -549,7 +592,7 @@
       const y = yCf(d.cashFlow);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = "#10b981";
+    ctx.strokeStyle = cEmerald;
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
@@ -560,18 +603,18 @@
       const y = yNw(d.netWorth);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = "#38bdf8";
+    ctx.strokeStyle = cCyan;
     ctx.lineWidth = 2.6;
     ctx.stroke();
 
     // Endpoint dots
     const last = data[data.length - 1];
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = cCyan;
     ctx.beginPath();
     ctx.arc(xFor(data.length - 1), yNw(last.netWorth), 4, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#10b981";
+    ctx.fillStyle = cEmerald;
     ctx.beginPath();
     ctx.arc(xFor(data.length - 1), yCf(last.cashFlow), 4, 0, Math.PI * 2);
     ctx.fill();
@@ -1170,7 +1213,22 @@
     }
   };
 
+  document.getElementById("theme-select").onchange = (e) => {
+    applyTheme(e.target.value);
+    renderAll();
+  };
+
+  if (mediaLight && mediaLight.addEventListener) {
+    mediaLight.addEventListener("change", () => {
+      if (themePref === "system") {
+        applyTheme("system");
+        renderAll();
+      }
+    });
+  }
+
   window.addEventListener("resize", renderChart);
+  applyTheme(themePref);
   persistState();
   renderAll();
 })();
