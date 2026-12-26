@@ -107,18 +107,24 @@
   ];
 
   /**
-   * Deterministic mulberry32 PRNG.
-   * @param {number} seed
+   * Deterministic mulberry32 PRNG step operating on a serializable 32-bit state holder.
+   * @param {{ rngState: number }} holder
+   * @returns {number}
    */
-  function createRng(seed) {
-    let a = (seed >>> 0) || 1;
-    return function () {
-      a |= 0;
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  function nextRand(holder) {
+    let a = (holder.rngState >>> 0) || 1;
+    a = (a + 0x6d2b79f5) | 0;
+    holder.rngState = a >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  function attachRng(state) {
+    state.rng = function () {
+      return nextRand(state);
     };
+    return state;
   }
 
   /**
@@ -244,7 +250,9 @@
     const startingCash = opts.startingCash !== undefined ? opts.startingCash : 120000;
 
     const state = {
-      rng: createRng(seed),
+      schemaVersion: 1,
+      rngState: (seed >>> 0) || 1,
+      rng: null,
       nextId: 1,
       month: 0,
       cash: startingCash,
@@ -282,6 +290,8 @@
       history: [],
       news: [],
     };
+
+    attachRng(state);
 
     // Populate initial listings across all 5 districts (ensure at least 1 affordable starter deal!).
     state.listings.push(generateListing(state, "old_town"));
@@ -969,6 +979,41 @@
     recordHistory(state);
   }
 
+  /**
+   * Serialize the full simulation state to a JSON string (excluding non-serializable functions).
+   * @param {object} state
+   * @returns {string}
+   */
+  function serializeState(state) {
+    const copy = { ...state };
+    delete copy.rng;
+    return JSON.stringify(copy);
+  }
+
+  /**
+   * Restore a simulation state from a serialized JSON string or plain object.
+   * Returns null if invalid or incompatible.
+   * @param {string | object} raw
+   * @returns {object | null}
+   */
+  function deserializeState(raw) {
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!parsed || typeof parsed !== "object") {
+        return null;
+      }
+      if (typeof parsed.month !== "number" || typeof parsed.cash !== "number" || !Array.isArray(parsed.districts) || !Array.isArray(parsed.portfolio)) {
+        return null;
+      }
+      parsed.schemaVersion = parsed.schemaVersion || 1;
+      parsed.rngState = (parsed.rngState >>> 0) || 1;
+      attachRng(parsed);
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
   return {
     DISTRICTS,
     REHAB_SCOPES,
@@ -977,6 +1022,8 @@
     monthlyMortgagePayment,
     formatMonth,
     createState,
+    serializeState,
+    deserializeState,
     underwriteDeal,
     submitOffer,
     previewRefinance,

@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-mark">ED</div>
         <span class="brand-name">ESTATE DESK</span>
-        <span class="brand-pill">SIMULATOR</span>
+        <span id="save-status-pill" class="brand-pill" data-tip="Your portfolio, history, and market state auto-save locally in your browser on every change.">AUTOSAVED</span>
       </div>
 
       <div class="macro-ticker">
@@ -436,6 +436,13 @@
               <li><strong>Rent Strategy</strong>: Click any owned property to switch between <em>Below Market (-5% rent, -2.2% vacancy)</em>, <em>Market Rate</em>, and <em>Aggressive (+8% rent, +4.5% vacancy)</em>.</li>
               <li><strong>Milestones</strong>: Track progress toward 10+ Doors, $1M Net Worth, <strong>$10,000/mo Financial Independence</strong>, and $2.5M Tycoon.</li>
             </ul>
+          </div>
+        <div class="mg-footer">
+          <span class="muted">Progress auto-saves in your browser. Export or import a JSON snapshot to move between devices.</span>
+          <div class="btn-row">
+            <button id="btn-export-save" class="btn-outline">Export JSON</button>
+            <button id="btn-import-save" class="btn-outline">Import JSON</button>
+            <input id="input-import-file" type="file" accept="application/json" class="hidden" />
           </div>
         </div>
       </div>

@@ -5,8 +5,36 @@
   "use strict";
 
   const Sim = window.EstateSim;
+  const SAVE_KEY = "estate_desk_save_v1";
 
-  let state = Sim.createState();
+  function loadSavedState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const restored = Sim.deserializeState(raw);
+        if (restored) {
+          return restored;
+        }
+      }
+    } catch (_) {
+      // Ignore storage access errors.
+    }
+    return Sim.createState();
+  }
+
+  function persistState() {
+    try {
+      localStorage.setItem(SAVE_KEY, Sim.serializeState(state));
+      const pill = document.getElementById("save-status-pill");
+      if (pill) {
+        pill.textContent = `SAVED · ${Sim.formatMonth(state.month)}`;
+      }
+    } catch (_) {
+      // Ignore quota or privacy-mode storage errors.
+    }
+  }
+
+  let state = loadSavedState();
   let speed = 0; // 0 = paused, 1 = 1 mo / 2.2s, 2 = 1 mo / 1.1s, 4 = 1 mo / 0.55s
   let tickTimer = null;
   let heatmapMetric = "cap"; // "cap" | "vac" | "growth"
@@ -99,6 +127,7 @@
       const ms = Math.round(2200 / speed);
       tickTimer = setInterval(() => {
         Sim.advanceMonth(state);
+        persistState();
         renderAll();
       }, ms);
     }
@@ -983,21 +1012,63 @@
 
   document.getElementById("btn-step-month").onclick = () => {
     Sim.advanceMonth(state);
+    persistState();
     renderAll();
   };
 
   document.getElementById("btn-pm-toggle").onclick = () => {
     Sim.togglePropertyManager(state);
+    persistState();
     renderAll();
   };
 
   document.getElementById("btn-reset").onclick = () => {
+    if (state.month > 0 || state.portfolio.length > 0) {
+      if (!window.confirm("Start a fresh Estate Desk simulation? Your current saved portfolio will be cleared.")) {
+        return;
+      }
+    }
     setSpeed(0);
     state = Sim.createState();
+    persistState();
     selectedDistrict = null;
     closeUnderwriteModal();
     closeManageModal();
     renderAll();
+  };
+
+  document.getElementById("btn-export-save").onclick = () => {
+    const blob = new Blob([Sim.serializeState(state)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `estate-desk-${Sim.formatMonth(state.month).replace(/\s+/g, "-").toLowerCase()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  document.getElementById("btn-import-save").onclick = () => {
+    document.getElementById("input-import-file").click();
+  };
+
+  document.getElementById("input-import-file").onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const restored = Sim.deserializeState(String(reader.result || ""));
+      if (restored) {
+        setSpeed(0);
+        state = restored;
+        persistState();
+        document.getElementById("modal-help").classList.add("hidden");
+        renderAll();
+      } else {
+        window.alert("Invalid Estate Desk save file.");
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file);
   };
 
   document.querySelectorAll("#heatmap-tabs .seg-btn").forEach((btn) => {
@@ -1050,9 +1121,11 @@
       rehabScope: uwRehab,
     });
     if (res.ok) {
+      persistState();
       closeUnderwriteModal();
       renderAll();
     } else {
+      persistState();
       const err = document.getElementById("uw-error");
       err.textContent = res.reason === "offer_rejected"
         ? `Offer rejected! Seller hinted at ~${fmtMoney(res.counterPrice)}. Try raising your bid or offering All Cash.`
@@ -1067,31 +1140,37 @@
   document.querySelectorAll("#mg-rent-pills .sel-pill").forEach((b) => {
     b.onclick = () => {
       Sim.setRentStrategy(state, activePropId, b.dataset.rent);
+      persistState();
       renderManageModal();
     };
   });
   document.getElementById("mg-btn-cosmetic").onclick = () => {
     if (Sim.startPropertyRehab(state, activePropId, "cosmetic").ok) {
+      persistState();
       renderAll();
     }
   };
   document.getElementById("mg-btn-full").onclick = () => {
     if (Sim.startPropertyRehab(state, activePropId, "full").ok) {
+      persistState();
       renderAll();
     }
   };
   document.getElementById("mg-btn-refi").onclick = () => {
     if (Sim.refinanceProperty(state, activePropId).ok) {
+      persistState();
       renderAll();
     }
   };
   document.getElementById("mg-btn-sell").onclick = () => {
     if (Sim.sellProperty(state, activePropId).ok) {
+      persistState();
       closeManageModal();
       renderAll();
     }
   };
 
   window.addEventListener("resize", renderChart);
+  persistState();
   renderAll();
 })();
