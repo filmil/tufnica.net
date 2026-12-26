@@ -116,19 +116,47 @@
     }, 4500);
   }
 
-  function showButterbar(message) {
+  function showButterbar(message, tone) {
     const el = document.getElementById("butterbar");
     const msgEl = document.getElementById("butterbar-msg");
+    const iconEl = el ? el.querySelector(".butterbar-icon") : null;
     if (!el || !msgEl) return;
+    const t = tone || "good";
     clearButterTimers();
     msgEl.textContent = message;
-    el.classList.remove("hidden", "fading");
-    el.classList.add("entering");
+    if (iconEl) {
+      iconEl.textContent = t === "bad" ? "!" : t === "warn" ? "⚠" : t === "info" ? "ℹ" : "✓";
+    }
+    el.classList.remove("hidden", "fading", "tone-good", "tone-info", "tone-warn", "tone-bad");
+    el.classList.add(`tone-${t}`, "entering");
     // Trigger smooth slide/fade in on next frame
     requestAnimationFrame(() => {
       el.classList.remove("entering");
       scheduleButterFade();
     });
+  }
+
+  function advanceOneMonthWithAlerts() {
+    const prevTopId = state.news.length > 0 ? state.news[0].id : 0;
+    Sim.advanceMonth(state);
+    persistState();
+    renderAll();
+
+    // Surface notable newly generated monthly events (milestones, rehabs, CapEx, rate shifts, liquidity)
+    const fresh = state.news.filter((n) => n.id > prevTopId);
+    if (fresh.length > 0) {
+      const priority = (n) => (
+        n.tone === "bad" ? 4
+          : n.text.startsWith("MILESTONE") ? 3
+            : n.tone === "warn" ? 2
+              : n.tone === "good" ? 2
+                : 0
+      );
+      fresh.sort((a, b) => priority(b) - priority(a));
+      if (priority(fresh[0]) > 0) {
+        showButterbar(fresh[0].text, fresh[0].tone);
+      }
+    }
   }
 
   const fmtMoney = (n) => {
@@ -336,11 +364,7 @@
     });
     if (speed > 0) {
       const ms = Math.round(2200 / speed);
-      tickTimer = setInterval(() => {
-        Sim.advanceMonth(state);
-        persistState();
-        renderAll();
-      }, ms);
+      tickTimer = setInterval(advanceOneMonthWithAlerts, ms);
     }
   }
 
@@ -1299,16 +1323,18 @@
     btn.onclick = () => setSpeed(Number(btn.dataset.speed));
   });
 
-  document.getElementById("btn-step-month").onclick = () => {
-    Sim.advanceMonth(state);
-    persistState();
-    renderAll();
-  };
+  document.getElementById("btn-step-month").onclick = advanceOneMonthWithAlerts;
 
   document.getElementById("btn-pm-toggle").onclick = () => {
-    Sim.togglePropertyManager(state);
+    const on = Sim.togglePropertyManager(state);
     persistState();
     renderAll();
+    showButterbar(
+      on
+        ? "Property Manager enabled (8% fee · -1.2% vacancy, -22% CapEx repairs)"
+        : "Switched back to self-management (0% PM fee)",
+      "info"
+    );
   };
 
   document.getElementById("btn-reset").onclick = () => {
@@ -1352,6 +1378,7 @@
         persistState();
         document.getElementById("modal-help").classList.add("hidden");
         renderAll();
+        showButterbar(`Imported saved portfolio (${Sim.formatMonth(state.month)})`, "info");
       } else {
         window.alert("Invalid Estate Desk save file.");
       }
@@ -1438,28 +1465,48 @@
     };
   });
   document.getElementById("mg-btn-cosmetic").onclick = () => {
-    if (Sim.startPropertyRehab(state, activePropId, "cosmetic").ok) {
+    const prop = state.portfolio.find((p) => p.id === activePropId);
+    const res = Sim.startPropertyRehab(state, activePropId, "cosmetic");
+    if (res.ok && prop) {
       persistState();
       renderAll();
+      showButterbar(`Started Cosmetic rehab at ${prop.address} (${fmtMoney(res.cost)} · 2 months)`, "info");
     }
   };
   document.getElementById("mg-btn-full").onclick = () => {
-    if (Sim.startPropertyRehab(state, activePropId, "full").ok) {
+    const prop = state.portfolio.find((p) => p.id === activePropId);
+    const res = Sim.startPropertyRehab(state, activePropId, "full");
+    if (res.ok && prop) {
       persistState();
       renderAll();
+      showButterbar(`Started Full Gut rehab at ${prop.address} (${fmtMoney(res.cost)} · 4 months)`, "info");
     }
   };
   document.getElementById("mg-btn-refi").onclick = () => {
-    if (Sim.refinanceProperty(state, activePropId).ok) {
+    const prop = state.portfolio.find((p) => p.id === activePropId);
+    const res = Sim.refinanceProperty(state, activePropId);
+    if (res.ok && prop) {
       persistState();
       renderAll();
+      const note = res.cashOut >= 0
+        ? `Pulled ${fmtMoney(res.cashOut)} tax-free`
+        : `Locked ${(res.newRate * 100).toFixed(2)}% rate`;
+      showButterbar(`Refinanced ${prop.address} at ${(res.newRate * 100).toFixed(2)}% · ${note}`, "good");
     }
   };
   document.getElementById("mg-btn-sell").onclick = () => {
-    if (Sim.sellProperty(state, activePropId).ok) {
+    const prop = state.portfolio.find((p) => p.id === activePropId);
+    const addr = prop ? prop.address : "Property";
+    const val = prop ? prop.value : 0;
+    const res = Sim.sellProperty(state, activePropId);
+    if (res.ok) {
       persistState();
       closeManageModal();
       renderAll();
+      showButterbar(
+        `Sold ${addr} for ${fmtMoney(val)} · Net proceeds: ${fmtSignedMoney(res.netProceeds)}`,
+        res.netProceeds >= 0 ? "good" : "warn"
+      );
     }
   };
 
