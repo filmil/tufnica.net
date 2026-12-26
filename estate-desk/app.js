@@ -86,6 +86,7 @@
   let uwRehab = "none";
   let activePropId = null;
   let openDropdown = null; // "mortgage" | "vacancy" | "cycle" | null
+  let startCashOpen = false;
   let activeHistorySpec = null; // live descriptor for #modal-history
   let perfHoverIdx = null; // hovered data index on main dual-axis Canvas chart
   let butterFadeTimer = null;
@@ -162,6 +163,12 @@
   const fmtMoney = (n) => {
     const sign = n < 0 ? "-" : "";
     return `${sign}$${Math.abs(Math.round(n)).toLocaleString()}`;
+  };
+  const fmtShortCash = (n) => {
+    if (n >= 1000000) {
+      return `$${Number((n / 1000000).toFixed(2))}M`;
+    }
+    return `$${Math.round(n / 1000)}k`;
   };
   const fmtSignedMoney = (n) => `${n >= 0 ? "+" : "-"}$${Math.abs(Math.round(n)).toLocaleString()}`;
   const fmtPct = (n) => `${(n * 100).toFixed(1)}%`;
@@ -425,6 +432,42 @@
     creditBadge.classList.toggle("hidden", state.creditLineDebt <= 0);
     if (state.creditLineDebt > 0) {
       creditBadge.textContent = `LOC: ${fmtMoney(state.creditLineDebt)}`;
+    }
+
+    const tunable = Sim.canTuneStartingCash(state);
+    if (!tunable && startCashOpen) {
+      startCashOpen = false;
+    }
+    const startCashBtn = document.getElementById("kpi-cash-sub");
+    if (startCashBtn) {
+      const shortStart = fmtShortCash(state.startingCash);
+      startCashBtn.textContent = tunable ? `Start ${shortStart} ✎` : `Start ${shortStart}`;
+      startCashBtn.disabled = !tunable;
+      startCashBtn.className = `pill start-cash-trigger ${tunable ? "cyan" : "neutral"}${startCashOpen ? " open" : ""}`;
+      startCashBtn.setAttribute("aria-expanded", String(startCashOpen));
+      startCashBtn.setAttribute(
+        "data-tip",
+        tunable
+          ? "Click to tune starting cash before your first move"
+          : "Starting cash is locked after your first move. Click Reset to choose a new amount."
+      );
+    }
+    const startCashPopover = document.getElementById("dd-start-cash");
+    if (startCashPopover) {
+      startCashPopover.classList.toggle("hidden", !startCashOpen || !tunable);
+      if (startCashOpen && tunable) {
+        const slider = document.getElementById("start-cash-slider");
+        if (slider) {
+          slider.value = String(Math.min(Number(slider.max), Math.max(Number(slider.min), state.startingCash)));
+        }
+        const numInput = document.getElementById("start-cash-input");
+        if (numInput && document.activeElement !== numInput) {
+          numInput.value = String(state.startingCash);
+        }
+        document.querySelectorAll("#start-cash-presets .sel-pill").forEach((b) => {
+          b.classList.toggle("active", Number(b.dataset.cash) === state.startingCash);
+        });
+      }
     }
 
     document.getElementById("kpi-networth").textContent = fmtMoney(sum.netWorth);
@@ -1228,11 +1271,68 @@
 
   // ==================== EVENT LISTENERS ====================
 
+  function applyStartingCash(amount) {
+    const res = Sim.setStartingCash(state, amount);
+    if (!res.ok) return;
+    persistState();
+    renderAll();
+  }
+
+  document.getElementById("kpi-cash-sub").onclick = (e) => {
+    e.stopPropagation();
+    if (!Sim.canTuneStartingCash(state)) return;
+    openDropdown = null;
+    startCashOpen = !startCashOpen;
+    renderTopAndKpis();
+    renderMacroDropdown();
+  };
+
+  document.querySelectorAll("#start-cash-presets .sel-pill").forEach((btn) => {
+    btn.onclick = () => applyStartingCash(Number(btn.dataset.cash));
+  });
+
+  document.getElementById("start-cash-slider").oninput = (e) => {
+    applyStartingCash(Number(e.target.value));
+  };
+
+  const startCashInput = document.getElementById("start-cash-input");
+  startCashInput.oninput = () => {
+    const val = Number(startCashInput.value);
+    if (Number.isFinite(val) && val >= Sim.MIN_STARTING_CASH && val <= Sim.MAX_STARTING_CASH) {
+      applyStartingCash(val);
+    }
+  };
+  startCashInput.onchange = () => {
+    const val = Number(startCashInput.value);
+    if (Number.isFinite(val)) {
+      applyStartingCash(val);
+    }
+    startCashInput.value = String(state.startingCash);
+  };
+  startCashInput.onkeydown = (e) => {
+    if (e.key === "Enter") {
+      startCashInput.blur();
+      startCashOpen = false;
+      renderTopAndKpis();
+    }
+  };
+
+  document.getElementById("start-cash-done").onclick = () => {
+    const val = Number(startCashInput.value);
+    if (Number.isFinite(val)) {
+      applyStartingCash(val);
+    }
+    startCashOpen = false;
+    renderTopAndKpis();
+  };
+
   document.querySelectorAll(".macro-trigger").forEach((btn) => {
     btn.onclick = (e) => {
       e.stopPropagation();
+      startCashOpen = false;
       const key = btn.dataset.dd;
       openDropdown = openDropdown === key ? null : key;
+      renderTopAndKpis();
       renderMacroDropdown();
     };
   });
@@ -1242,6 +1342,10 @@
       openDropdown = null;
       renderMacroDropdown();
     }
+    if (startCashOpen && !e.target.closest(".kpi-cash-card")) {
+      startCashOpen = false;
+      renderTopAndKpis();
+    }
   });
 
   document.addEventListener("keydown", (e) => {
@@ -1249,6 +1353,10 @@
       if (openDropdown) {
         openDropdown = null;
         renderMacroDropdown();
+      }
+      if (startCashOpen) {
+        startCashOpen = false;
+        renderTopAndKpis();
       }
       activeHistorySpec = null;
       document.getElementById("modal-history").classList.add("hidden");
@@ -1346,6 +1454,7 @@
       }
     }
     setSpeed(0);
+    startCashOpen = false;
     state = Sim.createState();
     persistState();
     selectedDistrict = null;

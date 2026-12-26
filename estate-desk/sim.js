@@ -240,6 +240,52 @@
     };
   }
 
+  const MIN_STARTING_CASH = 10000;
+  const MAX_STARTING_CASH = 10000000;
+
+  /**
+   * Whether starting cash can still be tuned (only before the first move:
+   * month 0 with no deals closed, properties owned, or debt drawn).
+   * @param {object} state
+   * @returns {boolean}
+   */
+  function canTuneStartingCash(state) {
+    return (
+      state.month === 0 &&
+      state.portfolio.length === 0 &&
+      state.dealsClosed === 0 &&
+      state.propertiesSold === 0 &&
+      state.creditLineDebt === 0
+    );
+  }
+
+  /**
+   * Adjust starting cash before the first move.
+   * Updates cash, startingCash, and the initial month-0 history snapshot.
+   * @param {object} state
+   * @param {number} amount
+   */
+  function setStartingCash(state, amount) {
+    if (!canTuneStartingCash(state)) {
+      return { ok: false, reason: "game_started" };
+    }
+    const num = Number(amount);
+    if (!Number.isFinite(num)) {
+      return { ok: false, reason: "invalid_amount" };
+    }
+    const clamped = Math.max(
+      MIN_STARTING_CASH,
+      Math.min(MAX_STARTING_CASH, Math.round(num / 1000) * 1000)
+    );
+    state.startingCash = clamped;
+    state.cash = clamped;
+    if (state.history.length > 0 && state.history[0].month === 0) {
+      state.history[0].cash = clamped;
+      state.history[0].netWorth = clamped;
+    }
+    return { ok: true, startingCash: clamped };
+  }
+
   /**
    * Create a fresh Estate Desk simulation state.
    * @param {{ seed?: number, startingCash?: number }} [options]
@@ -1019,9 +1065,13 @@
     REHAB_SCOPES,
     RENT_STRATEGIES,
     MILESTONES,
+    MIN_STARTING_CASH,
+    MAX_STARTING_CASH,
     monthlyMortgagePayment,
     formatMonth,
     createState,
+    canTuneStartingCash,
+    setStartingCash,
     serializeState,
     deserializeState,
     underwriteDeal,

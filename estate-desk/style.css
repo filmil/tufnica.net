@@ -360,9 +360,92 @@ html, body {
 }
 
 .kpi-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.start-cash-trigger {
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, transform 0.1s;
+}
+
+.start-cash-trigger:hover:not(:disabled),
+.start-cash-trigger.open {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: var(--cyan);
+}
+
+.start-cash-trigger:disabled {
+  border-color: transparent;
+  cursor: default;
+  opacity: 0.92;
+}
+
+.start-cash-trigger.open:hover::after {
+  display: none;
+}
+
+.start-cash-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 288px;
+  max-width: calc(100vw - 36px);
+  background: var(--dropdown-bg);
+  border: 1px solid var(--border-bright);
+  border-radius: 12px;
+  padding: 13px 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.start-cash-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.start-cash-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.start-cash-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card-inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+
+.start-cash-input-wrap:focus-within {
+  border-color: var(--cyan);
+}
+
+.start-cash-input-wrap input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  outline: none;
+}
+
+.start-cash-done {
+  flex: 0 0 auto;
+  padding: 7px 12px;
 }
 
 .kpi-head {

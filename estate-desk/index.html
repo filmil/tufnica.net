@@ -78,13 +78,13 @@
           <option value="dark">Theme: Dark</option>
         </select>
         <button id="btn-help" class="ctrl-btn" data-tip="Open Estate Desk glossary & strategy guide">? Help</button>
-        <button id="btn-reset" class="ctrl-btn ghost" data-tip="Start a fresh simulation with $120,000 cash">Reset</button>
+        <button id="btn-reset" class="ctrl-btn ghost" data-tip="Start a fresh simulation (starting cash can be tuned before your first move)">Reset</button>
       </div>
     </header>
 
     <!-- 4 Top KPI Metric Cards -->
     <section class="kpi-strip">
-      <div class="card kpi-card">
+      <div class="card kpi-card kpi-cash-card">
         <div class="kpi-head"><span class="tip-label" data-tip="Liquid cash available for down payments, closing costs, rehabs, and CapEx reserves. Dropping below $0 draws on a 12% emergency credit line.">CASH ⓘ</span><span id="kpi-credit-badge" class="pill warn hidden">CREDIT LINE</span></div>
         <div class="kpi-val-row">
           <div id="kpi-cash" class="kpi-value mono">$120,000</div>
@@ -92,7 +92,30 @@
         </div>
         <div class="kpi-foot">
           <span class="muted">Available Liquidity</span>
-          <span id="kpi-cash-sub" class="pill neutral">Start $120k</span>
+          <button id="kpi-cash-sub" type="button" class="pill cyan start-cash-trigger" aria-expanded="false" data-tip="Click to tune starting cash before your first move">Start $120k ✎</button>
+        </div>
+        <div id="dd-start-cash" class="start-cash-popover hidden" role="dialog" aria-label="Tune starting cash">
+          <div class="dd-head">
+            <span class="dd-title">Starting Capital</span>
+            <span class="muted">Before 1st move</span>
+          </div>
+          <div class="start-cash-presets" id="start-cash-presets">
+            <button type="button" class="sel-pill" data-cash="50000">$50k</button>
+            <button type="button" class="sel-pill" data-cash="120000">$120k</button>
+            <button type="button" class="sel-pill" data-cash="250000">$250k</button>
+            <button type="button" class="sel-pill" data-cash="500000">$500k</button>
+            <button type="button" class="sel-pill" data-cash="1000000">$1M</button>
+            <button type="button" class="sel-pill" data-cash="2500000">$2.5M</button>
+          </div>
+          <input id="start-cash-slider" type="range" min="10000" max="2500000" step="5000" value="120000" aria-label="Starting cash slider" />
+          <div class="start-cash-input-row">
+            <label class="start-cash-input-wrap" for="start-cash-input">
+              <span class="muted mono">$</span>
+              <input id="start-cash-input" class="mono" type="number" min="10000" max="10000000" step="1000" value="120000" />
+            </label>
+            <button id="start-cash-done" type="button" class="btn-outline start-cash-done">Done</button>
+          </div>
+          <p class="hint-text">Range: $10k to $10M. Locks once you buy a property or advance time.</p>
         </div>
       </div>
 
@@ -275,7 +298,7 @@
 
     <footer class="app-footer">
       <span>Estate Desk</span>
-      <span class="mono" id="app-version">v0.1.9</span>
+      <span class="mono" id="app-version">v0.1.10</span>
     </footer>
 
     <!-- Deal Underwriting & Offer Modal -->
