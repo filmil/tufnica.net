@@ -1,0 +1,334 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estate Desk — Real Estate Investing Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Macro & Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">ED</div>
+        <span class="brand-name">ESTATE DESK</span>
+        <span class="brand-pill">SIMULATOR</span>
+      </div>
+
+      <div class="macro-ticker">
+        <span id="macro-date" class="mono bold">JAN 2026</span>
+        <span class="sep">·</span>
+        <span>30Y MORTGAGE <strong id="macro-rate" class="mono">6.45%</strong> <span id="macro-rate-dir"></span></span>
+        <span class="sep">·</span>
+        <span>VACANCY <strong id="macro-vac" class="mono">4.4%</strong></span>
+        <span class="sep">·</span>
+        <span>CYCLE: <strong id="macro-cycle" class="cycle-badge">RECOVERY</strong></span>
+      </div>
+
+      <div class="top-controls">
+        <div class="speed-group" role="group" aria-label="Simulation speed">
+          <button class="speed-btn active" data-speed="0">Pause</button>
+          <button class="speed-btn" data-speed="1">1×</button>
+          <button class="speed-btn" data-speed="2">2×</button>
+          <button class="speed-btn" data-speed="4">4×</button>
+        </div>
+        <button id="btn-step-month" class="ctrl-btn" title="Advance 1 Month">+1 Mo</button>
+        <button id="btn-pm-toggle" class="ctrl-btn" title="Toggle Property Manager (8% fee)">PM: Off</button>
+        <button id="btn-reset" class="ctrl-btn ghost" title="Start a new run">Reset</button>
+      </div>
+    </header>
+
+    <!-- 4 Top KPI Metric Cards -->
+    <section class="kpi-strip">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>CASH</span><span id="kpi-credit-badge" class="pill warn hidden">CREDIT LINE</span></div>
+        <div id="kpi-cash" class="kpi-value mono">$120,000</div>
+        <div class="kpi-foot">
+          <span class="muted">Available Liquidity</span>
+          <span id="kpi-cash-sub" class="pill neutral">Start $120k</span>
+        </div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>NET WORTH</span></div>
+        <div id="kpi-networth" class="kpi-value mono">$120,000</div>
+        <div class="kpi-foot">
+          <span id="kpi-equity-pct" class="muted">Total Equity: 100%</span>
+          <span id="kpi-nw-delta" class="pill cyan">+0.0% vs start</span>
+        </div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>NET CASH FLOW</span><span id="kpi-fi-pct" class="pill neutral">FI: 0%</span></div>
+        <div id="kpi-cashflow" class="kpi-value mono emerald">+$0/mo</div>
+        <div class="kpi-foot">
+          <span id="kpi-cap-sub" class="muted">Portfolio Cap: 0.0%</span>
+          <span id="kpi-goal-sub" class="muted">Goal: $10k/mo</span>
+        </div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>TOTAL DOORS</span></div>
+        <div id="kpi-doors" class="kpi-value mono">0</div>
+        <div class="kpi-foot">
+          <span id="kpi-occ" class="muted">Occupancy: —</span>
+          <span id="kpi-prop-count" class="pill neutral">0 Properties</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 3-Column Dashboard Grid -->
+    <main class="main-grid">
+      <!-- Left Column: Metro District Heatmap + Market Feed -->
+      <div class="col-left">
+        <section class="card panel-map">
+          <div class="panel-header">
+            <h2>Metro District Heatmap</h2>
+            <div class="seg-group" id="heatmap-tabs">
+              <button class="seg-btn active" data-metric="cap">Cap Rate</button>
+              <button class="seg-btn" data-metric="vac">Vacancy</button>
+              <button class="seg-btn" data-metric="growth">Growth</button>
+            </div>
+          </div>
+
+          <div class="heatmap-wrap">
+            <svg id="metro-svg" viewBox="0 0 360 320" aria-label="Metro District Heatmap">
+              <!-- Subtle dark city street grid -->
+              <defs>
+                <pattern id="cityGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(148,163,184,0.08)" stroke-width="1" />
+                </pattern>
+              </defs>
+              <rect width="360" height="320" fill="url(#cityGrid)" rx="10" />
+              <!-- Winding river ribbon -->
+              <path d="M 192 0 C 172 80, 146 120, 186 186 C 218 238, 174 280, 152 320" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="16" stroke-linecap="round" />
+
+              <!-- 5 clickable district polygons -->
+              <g id="dist-old_town" class="district-zone" data-district="old_town">
+                <path d="M 26 24 L 166 24 L 154 134 L 26 134 Z" />
+                <text x="92" y="72" class="dist-name">Old Town</text>
+                <text x="92" y="96" class="dist-val mono" id="map-val-old_town">7.2%</text>
+              </g>
+              <g id="dist-riverfront" class="district-zone" data-district="riverfront">
+                <path d="M 194 24 L 334 24 L 334 138 L 182 138 Z" />
+                <text x="260" y="74" class="dist-name">Riverfront</text>
+                <text x="260" y="98" class="dist-val mono" id="map-val-riverfront">6.8%</text>
+              </g>
+              <g id="dist-college_quarter" class="district-zone" data-district="college_quarter">
+                <path d="M 26 146 L 158 146 L 168 238 L 44 238 Z" />
+                <text x="98" y="186" class="dist-name">College Quarter</text>
+                <text x="98" y="210" class="dist-val mono" id="map-val-college_quarter">8.9%</text>
+              </g>
+              <g id="dist-industrial_fringe" class="district-zone" data-district="industrial_fringe">
+                <path d="M 186 150 L 334 150 L 326 242 L 198 242 Z" />
+                <text x="260" y="190" class="dist-name">Industrial Fringe</text>
+                <text x="260" y="214" class="dist-val mono" id="map-val-industrial_fringe">8.4%</text>
+              </g>
+              <g id="dist-suburbs" class="district-zone" data-district="suburbs">
+                <path d="M 62 250 L 298 250 L 284 304 L 76 304 Z" />
+                <text x="180" y="274" class="dist-name">Suburbs</text>
+                <text x="180" y="294" class="dist-val mono" id="map-val-suburbs">5.8%</text>
+              </g>
+              <g id="map-pins"></g>
+            </svg>
+          </div>
+
+          <div class="map-legend">
+            <div class="legend-bar"></div>
+            <span id="map-filter-hint" class="muted">Click any district to filter listings</span>
+          </div>
+        </section>
+
+        <section class="card panel-feed">
+          <div class="panel-header">
+            <h2>Desk Activity &amp; Market Feed</h2>
+            <span id="milestones-count" class="pill cyan">0 / 5 Milestones</span>
+          </div>
+          <ul id="news-feed" class="news-list"></ul>
+        </section>
+      </div>
+
+      <!-- Center Column: Equity & Cash Flow Chart + Owned Portfolio Table -->
+      <div class="col-center">
+        <section class="card panel-chart">
+          <div class="panel-header">
+            <div>
+              <h2>Net Worth &amp; Cash Flow</h2>
+              <div class="chart-legend">
+                <span class="leg-item"><i class="dot cyan"></i>Net Worth</span>
+                <span class="leg-item"><i class="dot emerald"></i>Monthly Cash Flow</span>
+              </div>
+            </div>
+            <div class="seg-group" id="chart-range-tabs">
+              <button class="seg-btn" data-range="12">12M</button>
+              <button class="seg-btn active" data-range="36">36M</button>
+              <button class="seg-btn" data-range="999">ALL</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="perf-canvas"></canvas>
+          </div>
+        </section>
+
+        <section class="card panel-portfolio">
+          <div class="panel-header">
+            <h2>Owned Portfolio</h2>
+            <span class="muted">Click any property to manage, rehab, refi, or sell</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Property</th>
+                  <th class="num">Units</th>
+                  <th class="num">Value</th>
+                  <th class="num">LTV</th>
+                  <th class="num">Cash Flow</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="portfolio-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Active Listings Feed -->
+      <div class="col-right">
+        <section class="card panel-listings">
+          <div class="panel-header">
+            <div>
+              <h2>Active Listings</h2>
+              <span id="listings-filter-label" class="muted">All Districts</span>
+            </div>
+            <select id="listings-sort" class="select-sm" aria-label="Sort listings">
+              <option value="cap">Sort: Cap Rate</option>
+              <option value="price">Sort: Lowest Price</option>
+              <option value="cf">Sort: Est. Cash Flow</option>
+            </select>
+          </div>
+          <div id="listings-list" class="listings-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Deal Underwriting & Offer Modal -->
+    <div id="modal-underwrite" class="modal-backdrop hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2 id="uw-title">Deal Underwriting &amp; Offer</h2>
+            <p id="uw-subtitle" class="muted"></p>
+          </div>
+          <button id="uw-close" class="icon-close">✕</button>
+        </div>
+
+        <div class="uw-grid">
+          <div class="uw-controls">
+            <div class="field-group">
+              <div class="field-label-row">
+                <span class="field-label">Offer Price</span>
+                <span id="uw-asking-ref" class="muted mono"></span>
+              </div>
+              <div class="offer-big-row">
+                <span id="uw-offer-val" class="offer-big mono">$0</span>
+                <span id="uw-accept-prob" class="pill cyan">85% Accept</span>
+              </div>
+              <input id="uw-offer-slider" type="range" min="80" max="105" value="100" step="1" />
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Financing Structure</span>
+              <div class="pill-selector" id="uw-fin-pills">
+                <button class="sel-pill active" data-fin="fixed30">20% Fixed 30Y</button>
+                <button class="sel-pill" data-fin="brrrr">BRRRR Bridge Loan</button>
+                <button class="sel-pill" data-fin="cash">All Cash</button>
+              </div>
+              <p id="uw-fin-hint" class="hint-text"></p>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Rehab Scope</span>
+              <div class="pill-selector" id="uw-rehab-pills">
+                <button class="sel-pill active" data-rehab="none">None ($0)</button>
+                <button class="sel-pill" data-rehab="cosmetic" id="uw-rehab-cosmetic">Cosmetic</button>
+                <button class="sel-pill" data-rehab="full" id="uw-rehab-full">Full Gut</button>
+              </div>
+              <p id="uw-rehab-hint" class="hint-text"></p>
+            </div>
+          </div>
+
+          <div class="uw-proforma">
+            <h3>Live Pro-Forma Underwriting</h3>
+            <div class="pf-rows">
+              <div class="pf-row"><span>Cash Required</span><strong id="pf-cash" class="mono">$0</strong></div>
+              <div class="pf-row"><span>Loan Amount / Rate</span><strong id="pf-loan" class="mono">$0</strong></div>
+              <div class="pf-row"><span>Post-Rehab ARV</span><strong id="pf-arv" class="mono cyan">$0</strong></div>
+              <div class="pf-row"><span>Cap Rate</span><strong id="pf-cap" class="mono">0.0%</strong></div>
+              <div class="pf-row"><span>Cash-on-Cash Return</span><strong id="pf-coc" class="mono emerald">0.0%</strong></div>
+              <div class="pf-row"><span>DSCR</span><strong id="pf-dscr" class="mono">1.00x</strong></div>
+            </div>
+            <div class="pf-cf-box">
+              <span class="muted">Projected Monthly Cash Flow</span>
+              <div id="pf-cf" class="pf-cf-val mono emerald">+$0/mo</div>
+            </div>
+            <div id="uw-error" class="form-error hidden"></div>
+            <button id="uw-submit" class="btn-emerald">Submit Offer →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Owned Property Management & Refinance Modal -->
+    <div id="modal-manage" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="mg-title">Manage Property</h2>
+            <p id="mg-subtitle" class="muted"></p>
+          </div>
+          <button id="mg-close" class="icon-close">✕</button>
+        </div>
+
+        <div class="mg-stats" id="mg-stats"></div>
+
+        <div class="field-group">
+          <span class="field-label">Rent Strategy</span>
+          <div class="pill-selector" id="mg-rent-pills">
+            <button class="sel-pill" data-rent="conservative">Below Market (-5%)</button>
+            <button class="sel-pill" data-rent="market">Market Rate</button>
+            <button class="sel-pill" data-rent="aggressive">Aggressive (+8%)</button>
+          </div>
+        </div>
+
+        <div class="mg-actions-grid">
+          <div class="mg-action-box">
+            <h4>Value-Add Rehab</h4>
+            <p id="mg-rehab-info" class="hint-text"></p>
+            <div class="btn-row">
+              <button id="mg-btn-cosmetic" class="btn-outline">Cosmetic</button>
+              <button id="mg-btn-full" class="btn-outline">Full Gut</button>
+            </div>
+          </div>
+
+          <div class="mg-action-box">
+            <h4>75% LTV Refinance</h4>
+            <p id="mg-refi-info" class="hint-text"></p>
+            <button id="mg-btn-refi" class="btn-cyan">Execute Refinance</button>
+          </div>
+        </div>
+
+        <div class="mg-footer">
+          <span id="mg-sell-info" class="muted mono"></span>
+          <button id="mg-btn-sell" class="btn-danger">Sell Property</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
