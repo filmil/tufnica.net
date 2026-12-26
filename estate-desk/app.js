@@ -87,6 +87,7 @@
   let activePropId = null;
   let openDropdown = null; // "mortgage" | "vacancy" | "cycle" | null
   let activeHistorySpec = null; // live descriptor for #modal-history
+  let perfHoverIdx = null; // hovered data index on main dual-axis Canvas chart
 
   const fmtMoney = (n) => {
     const sign = n < 0 ? "-" : "";
@@ -141,6 +142,136 @@
       <polyline points="${coords.join(" ")}" fill="none" stroke="${color}" stroke-width="${o.strokeWidth || 1.7}" stroke-linecap="round" stroke-linejoin="round" />
       <circle cx="${lastX}" cy="${lastY}" r="${o.dotRadius || 2.1}" fill="${color}" />
     </svg>`;
+  }
+
+  /**
+   * Build an interactive SVG line/area chart with Y-axis ticks, X-axis month labels,
+   * and pointer-hover crosshair + (x, y) tooltip readout!
+   */
+  function renderInteractiveChart(container, points, opts) {
+    const o = opts || {};
+    const w = o.width || 520;
+    const h = o.height || 170;
+    const color = o.color || "#38bdf8";
+    const fmt = o.fmt || ((v) => String(v));
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const gridColor = isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(148, 163, 184, 0.14)";
+    const axisColor = isLight ? "#475569" : "#94a3b8";
+
+    const padL = o.padL || 52;
+    const padR = 12;
+    const padT = 16;
+    const padB = 22;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const pts = points && points.length > 0 ? points : [{ label: Sim.formatMonth(state.month), v: 0 }];
+    const vals = pts.map((p) => p.v);
+    let minV = Math.min(...vals);
+    let maxV = Math.max(...vals);
+    if (o.zeroLine) {
+      minV = Math.min(0, minV);
+      maxV = Math.max(0, maxV);
+    }
+    if (Math.abs(maxV - minV) < 1e-9) {
+      const bump = Math.abs(minV) * 0.05 || 1;
+      minV -= bump;
+      maxV += bump;
+    }
+    const span = maxV - minV;
+    const xFor = (i) => pts.length === 1 ? padL + plotW * 0.5 : padL + (i / (pts.length - 1)) * plotW;
+    const yFor = (v) => padT + (1 - (v - minV) / span) * plotH;
+
+    // Horizontal grid + Y-axis labels (Max, Mid, Min)
+    const yTicks = [maxV, (maxV + minV) / 2, minV];
+    let gridSvg = "";
+    for (const tv of yTicks) {
+      const ty = yFor(tv).toFixed(1);
+      gridSvg += `<line x1="${padL}" y1="${ty}" x2="${w - padR}" y2="${ty}" stroke="${gridColor}" stroke-width="1"/>`;
+      gridSvg += `<text x="${padL - 6}" y="${(Number(ty) + 3).toFixed(1)}" text-anchor="end" fill="${axisColor}" font-size="9.5" font-weight="600" class="mono">${fmt(tv)}</text>`;
+    }
+
+    // X-axis date labels (start, mid, end)
+    let xSvg = "";
+    const xIdxs = pts.length === 1
+      ? [0]
+      : pts.length === 2
+        ? [0, 1]
+        : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
+    for (const idx of xIdxs) {
+      const anchor = idx === 0 && pts.length > 1 ? "start" : idx === pts.length - 1 && pts.length > 1 ? "end" : "middle";
+      xSvg += `<text x="${xFor(idx).toFixed(1)}" y="${h - 5}" text-anchor="${anchor}" fill="${axisColor}" font-size="9.5" font-weight="600" class="mono">${pts[idx].label}</text>`;
+    }
+
+    let zeroSvg = "";
+    if (o.zeroLine && minV < 0 && maxV > 0) {
+      const zy = yFor(0).toFixed(1);
+      zeroSvg = `<line x1="${padL}" y1="${zy}" x2="${w - padR}" y2="${zy}" stroke="rgba(148,163,184,0.45)" stroke-dasharray="3,3" stroke-width="1"/>`;
+    }
+
+    const coords = pts.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.v).toFixed(1)}`);
+    const lastIdx = pts.length - 1;
+    const areaPts = pts.length > 1
+      ? `${xFor(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${coords.join(" ")} ${xFor(lastIdx).toFixed(1)},${(padT + plotH).toFixed(1)}`
+      : "";
+
+    // Invisible hover columns for every data point
+    const stepW = pts.length > 1 ? plotW / (pts.length - 1) : plotW;
+    let hitsSvg = "";
+    for (let i = 0; i < pts.length; i++) {
+      const cx = xFor(i);
+      const rx = Math.max(padL, cx - stepW * 0.5);
+      const rw = Math.min(w - padR, cx + stepW * 0.5) - rx;
+      hitsSvg += `<rect class="ichart-hit" data-i="${i}" x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(4, rw).toFixed(1)}" height="${plotH}" />`;
+    }
+
+    container.innerHTML = `
+      <div class="ichart-wrap">
+        <div class="ichart-tip mono hidden"></div>
+        <svg viewBox="0 0 ${w} ${h}" class="ichart-svg">
+          ${gridSvg}
+          ${zeroSvg}
+          ${xSvg}
+          ${areaPts ? `<polygon points="${areaPts}" fill="${color}" fill-opacity="0.14"/>` : ""}
+          ${pts.length > 1 ? `<polyline points="${coords.join(" ")}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+          <line class="ichart-vline" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${color}" stroke-dasharray="3,3" stroke-width="1.2" opacity="0"/>
+          <circle class="ichart-dot" cx="${xFor(lastIdx).toFixed(1)}" cy="${yFor(pts[lastIdx].v).toFixed(1)}" r="3.4" fill="${color}" stroke="${isLight ? "#ffffff" : "#080c14"}" stroke-width="1.5"/>
+          ${hitsSvg}
+        </svg>
+      </div>
+    `;
+
+    const tip = container.querySelector(".ichart-tip");
+    const vline = container.querySelector(".ichart-vline");
+    const dot = container.querySelector(".ichart-dot");
+
+    const showIdx = (idx) => {
+      const pt = pts[idx];
+      if (!pt) return;
+      const cx = xFor(idx).toFixed(1);
+      const cy = yFor(pt.v).toFixed(1);
+      vline.setAttribute("x1", cx);
+      vline.setAttribute("x2", cx);
+      vline.setAttribute("opacity", "0.75");
+      dot.setAttribute("cx", cx);
+      dot.setAttribute("cy", cy);
+      dot.setAttribute("r", "4.5");
+      tip.textContent = `${pt.label} · ${fmt(pt.v)}`;
+      tip.classList.remove("hidden");
+    };
+
+    const resetHover = () => {
+      vline.setAttribute("opacity", "0");
+      dot.setAttribute("cx", xFor(lastIdx).toFixed(1));
+      dot.setAttribute("cy", yFor(pts[lastIdx].v).toFixed(1));
+      dot.setAttribute("r", "3.4");
+      tip.classList.add("hidden");
+    };
+
+    container.querySelectorAll(".ichart-hit").forEach((el) => {
+      el.addEventListener("pointerenter", () => showIdx(Number(el.dataset.i)));
+    });
+    container.querySelector(".ichart-wrap").addEventListener("pointerleave", resetHover);
   }
 
   // District bounding centers in SVG (360x320) for placing owned-property pins
@@ -289,14 +420,13 @@
 
     document.getElementById("hist-title").textContent = title;
     document.getElementById("hist-subtitle").textContent = `${subtitle} · ${points.length} month(s) recorded`;
-    document.getElementById("hist-chart-box").innerHTML = buildSparklineSvg(vals, {
+    renderInteractiveChart(document.getElementById("hist-chart-box"), points, {
       width: 540,
-      height: 150,
+      height: 175,
       color,
-      area: true,
+      fmt,
       zeroLine: !!zeroLine,
-      strokeWidth: 2.6,
-      dotRadius: 3.6,
+      padL: 62,
     });
     document.getElementById("hist-stats").innerHTML = `
       <div class="dd-stat"><div class="k">Current</div><div class="v mono">${fmt(curV)}</div></div>
@@ -349,12 +479,13 @@
         return `<tr><td class="mono muted">${h.label}</td><td class="num mono bold">${(h.rate * 100).toFixed(2)}%</td><td class="num mono ${cls}">${deltaStr}</td></tr>`;
       }).join("");
 
-      document.getElementById("dd-mortgage").innerHTML = `
+      const ddEl = document.getElementById("dd-mortgage");
+      ddEl.innerHTML = `
         <div class="dd-head">
           <span class="dd-title">30-Year Fixed Rate History</span>
           <span class="muted mono">${hist.length}m tracked</span>
         </div>
-        <div class="dd-chart">${buildSparklineSvg(rates, { width: 266, height: 56, color: "#38bdf8", area: true, strokeWidth: 2, dotRadius: 3 })}</div>
+        <div class="dd-chart" id="dd-chart-mortgage"></div>
         <div class="dd-stats">
           <div class="dd-stat"><div class="k">Now</div><div class="v mono">${(state.macro.mortgageRate * 100).toFixed(2)}%</div></div>
           <div class="dd-stat"><div class="k">Min</div><div class="v mono emerald">${(minR * 100).toFixed(2)}%</div></div>
@@ -368,6 +499,11 @@
           </table>
         </div>
       `;
+      renderInteractiveChart(
+        document.getElementById("dd-chart-mortgage"),
+        recent.map((h) => ({ label: h.label, v: h.rate })),
+        { width: 280, height: 108, color: "#38bdf8", fmt: (v) => `${(v * 100).toFixed(2)}%`, padL: 44 }
+      );
     } else if (openDropdown === "vacancy") {
       const vacs = recent.map((h) => h.vacancy !== undefined ? h.vacancy : state.macro.cityVacancy);
       const minV = Math.min(...vacs);
@@ -382,12 +518,13 @@
         return `<tr><td class="mono muted">${h.label}</td><td class="num mono bold">${fmtPct(v)}</td><td class="num muted">${h.cyclePhase || state.macro.cyclePhase}</td></tr>`;
       }).join("");
 
-      document.getElementById("dd-vacancy").innerHTML = `
+      const ddEl = document.getElementById("dd-vacancy");
+      ddEl.innerHTML = `
         <div class="dd-head">
           <span class="dd-title">Citywide Vacancy History</span>
           <span class="muted mono">${hist.length}m tracked</span>
         </div>
-        <div class="dd-chart">${buildSparklineSvg(vacs, { width: 266, height: 54, color: "#f59e0b", area: true, strokeWidth: 2, dotRadius: 3 })}</div>
+        <div class="dd-chart" id="dd-chart-vacancy"></div>
         <div class="dd-stats">
           <div class="dd-stat"><div class="k">Now</div><div class="v mono">${fmtPct(state.macro.cityVacancy)}</div></div>
           <div class="dd-stat"><div class="k">Min</div><div class="v mono emerald">${fmtPct(minV)}</div></div>
@@ -402,6 +539,11 @@
           </table>
         </div>
       `;
+      renderInteractiveChart(
+        document.getElementById("dd-chart-vacancy"),
+        recent.map((h) => ({ label: h.label, v: h.vacancy !== undefined ? h.vacancy : state.macro.cityVacancy })),
+        { width: 280, height: 108, color: "#f59e0b", fmt: fmtPct, padL: 40 }
+      );
     } else if (openDropdown === "cycle") {
       const phaseDescriptions = {
         Recovery: "Rents stabilizing, rates easing, solid window to acquire value-add deals.",
@@ -618,6 +760,68 @@
     ctx.beginPath();
     ctx.arc(xFor(data.length - 1), yCf(last.cashFlow), 4, 0, Math.PI * 2);
     ctx.fill();
+
+    // Interactive hover crosshair & (x, y) tooltip box!
+    if (perfHoverIdx !== null && perfHoverIdx >= 0 && perfHoverIdx < data.length) {
+      const pt = data[perfHoverIdx];
+      const hx = xFor(perfHoverIdx);
+      const hyNw = yNw(pt.netWorth);
+      const hyCf = yCf(pt.cashFlow);
+
+      ctx.save();
+      ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.35)" : "rgba(226, 232, 240, 0.35)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(hx, padT);
+      ctx.lineTo(hx, padT + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Highlighted data point rings
+      ctx.fillStyle = cCyan;
+      ctx.strokeStyle = isLight ? "#ffffff" : "#080c14";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hx, hyNw, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = cEmerald;
+      ctx.beginPath();
+      ctx.arc(hx, hyCf, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Floating tooltip card
+      const lines = [
+        pt.label,
+        `Net Worth: ${fmtMoney(pt.netWorth)}`,
+        `Cash Flow: ${fmtSignedMoney(pt.cashFlow)}/mo`,
+      ];
+      ctx.font = "700 11px sans-serif";
+      const boxW = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 20;
+      const boxH = 56;
+      const bx = hx + 12 + boxW > w - padR ? Math.max(padL + 4, hx - boxW - 12) : hx + 12;
+      const by = padT + 6;
+
+      ctx.fillStyle = isLight ? "rgba(15, 23, 42, 0.94)" : "rgba(11, 19, 34, 0.95)";
+      ctx.strokeStyle = cCyan;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(lines[0], bx + 10, by + 16);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText(lines[1], bx + 10, by + 32);
+      ctx.fillStyle = "#10b981";
+      ctx.fillText(lines[2], bx + 10, by + 48);
+      ctx.restore();
+    }
   }
 
   function renderPortfolio() {
@@ -1226,6 +1430,32 @@
       }
     });
   }
+
+  const perfCanvas = document.getElementById("perf-canvas");
+  perfCanvas.addEventListener("pointermove", (e) => {
+    const data = state.history.slice(-chartRange);
+    if (data.length < 2) {
+      perfHoverIdx = null;
+      return;
+    }
+    const rect = perfCanvas.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const padL = 54;
+    const padR = 54;
+    const plotW = Math.max(1, rect.width - padL - padR);
+    const t = Math.max(0, Math.min(1, (localX - padL) / plotW));
+    const idx = Math.round(t * (data.length - 1));
+    if (idx !== perfHoverIdx) {
+      perfHoverIdx = idx;
+      renderChart();
+    }
+  });
+  perfCanvas.addEventListener("pointerleave", () => {
+    if (perfHoverIdx !== null) {
+      perfHoverIdx = null;
+      renderChart();
+    }
+  });
 
   window.addEventListener("resize", renderChart);
   applyTheme(themePref);

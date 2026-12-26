@@ -452,7 +452,43 @@ html, body {
   background: var(--card-inset);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: 10px 12px;
+}
+
+.ichart-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.ichart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ichart-tip {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  background: var(--tooltip-bg);
+  color: #f1f5f9;
+  border: 1px solid var(--border-bright);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+
+.ichart-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+#perf-canvas {
+  cursor: crosshair;
 }
 
 .cell-metric {
