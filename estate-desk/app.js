@@ -948,7 +948,9 @@
         </td>
         <td class="num">
           <div class="cell-metric">
-            <span class="mono">${Math.round(ltv * 100)}%</span>
+            <span class="mono">${Math.round(ltv * 100)}% ${p.loanBalance > 0
+              ? `<span class="cell-sub ${p.loanType === "brrrr" ? "amber" : ""}">@ ${(p.loanRate * 100).toFixed(2)}%${p.loanType === "brrrr" ? " IO" : ""}</span>`
+              : `<span class="cell-sub emerald">Debt-Free</span>`}</span>
             <button class="spark-btn cell-spark" data-prop-hist="ltv" title="Inspect LTV History">${ltvSpark}</button>
           </div>
         </td>
