@@ -1015,6 +1015,16 @@ input[type="range"] {
   .help-grid { grid-template-columns: 1fr; }
 }
 
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 4px 2px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+
 @media (max-width: 1120px) {
   .main-grid { grid-template-columns: 1fr 1fr; }
   .col-right { grid-column: 1 / -1; }
