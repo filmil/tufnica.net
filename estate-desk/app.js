@@ -971,10 +971,13 @@
         statusHtml = `<span class="pill warn">${p.units - p.occupiedUnits} Vacant</span>`;
       }
 
+      const acquiredMonth = typeof p.acquiredMonth === "number" ? p.acquiredMonth : state.month;
+      const monthsOwned = Math.max(0, state.month - acquiredMonth);
+
       tr.innerHTML = `
         <td>
           <div class="bold">${p.address} — ${p.typeLabel}</div>
-          <div class="muted">${p.districtName} · Cond ${Math.round(p.condition)}%</div>
+          <div class="muted">${p.districtName} · Cond ${Math.round(p.condition)}% · <span class="mono" title="Acquired ${Sim.formatMonth(acquiredMonth)}">Owned ${Sim.formatDuration(monthsOwned)}</span></div>
         </td>
         <td class="num mono">${p.units}</td>
         <td class="num">
@@ -1217,8 +1220,11 @@
     const equity = prop.value - prop.loanBalance;
     const ltv = prop.value > 0 ? prop.loanBalance / prop.value : 0;
 
+    const acquiredMonth = typeof prop.acquiredMonth === "number" ? prop.acquiredMonth : state.month;
+    const monthsOwned = Math.max(0, state.month - acquiredMonth);
+
     document.getElementById("mg-title").textContent = `${prop.address} — ${prop.typeLabel}`;
-    document.getElementById("mg-subtitle").textContent = `${prop.districtName} · ${prop.units} Units · Loan: ${prop.loanType.toUpperCase()} (${(prop.loanRate * 100).toFixed(2)}%)`;
+    document.getElementById("mg-subtitle").textContent = `${prop.districtName} · ${prop.units} Units · Owned ${Sim.formatDuration(monthsOwned)} (since ${Sim.formatMonth(acquiredMonth)}) · Loan: ${prop.loanType.toUpperCase()} (${(prop.loanRate * 100).toFixed(2)}%)`;
 
     document.getElementById("mg-stats").innerHTML = `
       <div class="mg-stat"><div class="k">Market Value</div><div class="v mono">${fmtMoney(prop.value)}</div></div>

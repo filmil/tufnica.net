@@ -157,6 +157,24 @@
     return `${m} ${y}`;
   }
 
+  /**
+   * Format an elapsed duration in months into a compact label (e.g. "0m", "5m", "1y", "2y 3m").
+   * @param {number} months
+   * @returns {string}
+   */
+  function formatDuration(months) {
+    const total = Math.max(0, Math.floor(Number(months) || 0));
+    const years = Math.floor(total / 12);
+    const rem = total % 12;
+    if (years === 0) {
+      return `${rem}m`;
+    }
+    if (rem === 0) {
+      return `${years}y`;
+    }
+    return `${years}y ${rem}m`;
+  }
+
   function getDistrict(state, districtId) {
     return state.districts.find((d) => d.id === districtId) || state.districts[0];
   }
@@ -1069,6 +1087,7 @@
     MAX_STARTING_CASH,
     monthlyMortgagePayment,
     formatMonth,
+    formatDuration,
     createState,
     canTuneStartingCash,
     setStartingCash,
