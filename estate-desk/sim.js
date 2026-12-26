@@ -274,6 +274,7 @@
         currentCap: d.baseCap,
         currentVacancy: d.baseVacancy,
         catalystBonus: 0,
+        history: [{ month: 0, label: formatMonth(0), cap: d.baseCap, vacancy: d.baseVacancy, valueIndex: 1.0 }],
       })),
 
       listings: [],
@@ -498,8 +499,10 @@
       acquiredMonth: state.month,
       pinX: listing.pinX,
       pinY: listing.pinY,
+      history: [],
     };
 
+    recordPropertySnapshot(state, prop);
     state.portfolio.push(prop);
     pushNews(
       state,
@@ -565,6 +568,7 @@
     prop.monthlyDebtService = prev.newDebt;
     prop.lastMonthlyCashFlow = prev.newCashFlow;
     state.refisCompleted += 1;
+    recordPropertySnapshot(state, prop);
 
     const sign = prev.cashOut >= 0 ? `pulled $${prev.cashOut.toLocaleString()} tax-free` : `locked ${(prev.newRate * 100).toFixed(2)}%`;
     pushNews(state, `Refinanced ${prop.address} at ${(prev.newRate * 100).toFixed(2)}% — ${sign}.`, "good");
@@ -712,15 +716,46 @@
     };
   }
 
+  function recordPropertySnapshot(state, prop) {
+    if (!prop.history) {
+      prop.history = [];
+    }
+    const equity = Math.round(prop.value - prop.loanBalance);
+    const ltv = prop.value > 0 ? prop.loanBalance / prop.value : 0;
+    const snap = {
+      month: state.month,
+      label: formatMonth(state.month),
+      value: Math.round(prop.value),
+      equity,
+      ltv,
+      cashFlow: Math.round(prop.lastMonthlyCashFlow),
+    };
+    // Update in place if we already recorded a snapshot for this exact month (e.g., mid-month refi).
+    if (prop.history.length > 0 && prop.history[prop.history.length - 1].month === state.month) {
+      prop.history[prop.history.length - 1] = snap;
+    } else {
+      prop.history.push(snap);
+      if (prop.history.length > 60) {
+        prop.history.shift();
+      }
+    }
+  }
+
   function recordHistory(state) {
     const sum = getPortfolioSummary(state);
+    const equityPct = sum.totalValue > 0 ? Math.max(0, 1 - sum.avgLtv) : 1;
     state.history.push({
       month: state.month,
       label: formatMonth(state.month),
       netWorth: sum.netWorth,
       cashFlow: sum.monthlyCashFlow,
       cash: sum.cash,
+      doors: sum.totalDoors,
+      portfolioCap: sum.portfolioCap,
+      equityPct,
       rate: state.macro.mortgageRate,
+      vacancy: state.macro.cityVacancy,
+      cyclePhase: state.macro.cyclePhase,
     });
     if (state.history.length > 240) {
       state.history.shift();
@@ -789,6 +824,19 @@
       d.rentIndex = Math.max(0.85, d.rentIndex * (1 + monthlyRentGrow));
       d.currentCap = Math.max(0.042, Math.min(0.115, d.baseCap * (d.rentIndex / d.valueIndex)));
       d.currentVacancy = Math.max(0.015, Math.min(0.14, d.baseVacancy + cycleVacDelta + (rng() - 0.5) * 0.006));
+      if (!d.history) {
+        d.history = [];
+      }
+      d.history.push({
+        month: state.month,
+        label: formatMonth(state.month),
+        cap: d.currentCap,
+        vacancy: d.currentVacancy,
+        valueIndex: d.valueIndex,
+      });
+      if (d.history.length > 120) {
+        d.history.shift();
+      }
       vacSum += d.currentVacancy;
     }
     state.macro.cityVacancy = vacSum / state.districts.length;
@@ -887,6 +935,7 @@
       prop.lastMonthlyNoi = noi;
       prop.lastMonthlyCashFlow = cf;
       monthNetCash += cf;
+      recordPropertySnapshot(state, prop);
     }
 
     state.cash += monthNetCash;

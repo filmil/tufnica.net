@@ -20,11 +20,32 @@
       <div class="macro-ticker">
         <span id="macro-date" class="mono bold">JAN 2026</span>
         <span class="sep">·</span>
-        <span>30Y MORTGAGE <strong id="macro-rate" class="mono">6.45%</strong> <span id="macro-rate-dir"></span></span>
+        <div class="macro-item">
+          <button id="btn-dd-mortgage" class="macro-trigger" data-dd="mortgage" aria-expanded="false" data-tip="Click to view graphical 30Y Mortgage Rate history">
+            <span>30Y MORTGAGE <strong id="macro-rate" class="mono">6.45%</strong> <span id="macro-rate-dir"></span></span>
+            <span id="spark-macro-rate" class="micro-spark"></span>
+            <span class="caret">▾</span>
+          </button>
+          <div id="dd-mortgage" class="macro-dropdown hidden"></div>
+        </div>
         <span class="sep">·</span>
-        <span>VACANCY <strong id="macro-vac" class="mono">4.4%</strong></span>
+        <div class="macro-item">
+          <button id="btn-dd-vacancy" class="macro-trigger" data-dd="vacancy" aria-expanded="false" data-tip="Click to view graphical City Vacancy history">
+            <span>VACANCY <strong id="macro-vac" class="mono">4.4%</strong></span>
+            <span id="spark-macro-vac" class="micro-spark"></span>
+            <span class="caret">▾</span>
+          </button>
+          <div id="dd-vacancy" class="macro-dropdown hidden"></div>
+        </div>
         <span class="sep">·</span>
-        <span>CYCLE: <strong id="macro-cycle" class="cycle-badge">RECOVERY</strong></span>
+        <div class="macro-item">
+          <button id="btn-dd-cycle" class="macro-trigger" data-dd="cycle" aria-expanded="false" data-tip="Click to view graphical Market Cycle timeline">
+            <span>CYCLE: <strong id="macro-cycle" class="cycle-badge">RECOVERY</strong></span>
+            <span id="spark-macro-cycle" class="micro-cycle-strip"></span>
+            <span class="caret">▾</span>
+          </button>
+          <div id="dd-cycle" class="macro-dropdown hidden"></div>
+        </div>
       </div>
 
       <div class="top-controls">
@@ -34,17 +55,21 @@
           <button class="speed-btn" data-speed="2">2×</button>
           <button class="speed-btn" data-speed="4">4×</button>
         </div>
-        <button id="btn-step-month" class="ctrl-btn" title="Advance 1 Month">+1 Mo</button>
-        <button id="btn-pm-toggle" class="ctrl-btn" title="Toggle Property Manager (8% fee)">PM: Off</button>
-        <button id="btn-reset" class="ctrl-btn ghost" title="Start a new run">Reset</button>
+        <button id="btn-step-month" class="ctrl-btn" data-tip="Advance simulation by 1 calendar month"> +1 Mo</button>
+        <button id="btn-pm-toggle" class="ctrl-btn" data-tip="Property Manager: Costs 8% of gross rent. Cuts vacancy by 1.2% across all units and reduces CapEx repair frequency by 22%.">PM: Off</button>
+        <button id="btn-help" class="ctrl-btn" data-tip="Open Estate Desk glossary & strategy guide">? Help</button>
+        <button id="btn-reset" class="ctrl-btn ghost" data-tip="Start a fresh simulation with $120,000 cash">Reset</button>
       </div>
     </header>
 
     <!-- 4 Top KPI Metric Cards -->
     <section class="kpi-strip">
       <div class="card kpi-card">
-        <div class="kpi-head"><span>CASH</span><span id="kpi-credit-badge" class="pill warn hidden">CREDIT LINE</span></div>
-        <div id="kpi-cash" class="kpi-value mono">$120,000</div>
+        <div class="kpi-head"><span class="tip-label" data-tip="Liquid cash available for down payments, closing costs, rehabs, and CapEx reserves. Dropping below $0 draws on a 12% emergency credit line.">CASH ⓘ</span><span id="kpi-credit-badge" class="pill warn hidden">CREDIT LINE</span></div>
+        <div class="kpi-val-row">
+          <div id="kpi-cash" class="kpi-value mono">$120,000</div>
+          <button id="spark-kpi-cash" class="spark-btn kpi-spark" data-kpi-hist="cash" title="Inspect Cash History"></button>
+        </div>
         <div class="kpi-foot">
           <span class="muted">Available Liquidity</span>
           <span id="kpi-cash-sub" class="pill neutral">Start $120k</span>
@@ -52,8 +77,11 @@
       </div>
 
       <div class="card kpi-card">
-        <div class="kpi-head"><span>NET WORTH</span></div>
-        <div id="kpi-networth" class="kpi-value mono">$120,000</div>
+        <div class="kpi-head"><span class="tip-label" data-tip="Cash + Total Property Value minus All Mortgages and Credit Line Debt. Grows via cash flow, loan paydown, appreciation, and rehab ARV lift.">NET WORTH ⓘ</span></div>
+        <div class="kpi-val-row">
+          <div id="kpi-networth" class="kpi-value mono">$120,000</div>
+          <button id="spark-kpi-nw" class="spark-btn kpi-spark" data-kpi-hist="netWorth" title="Inspect Net Worth History"></button>
+        </div>
         <div class="kpi-foot">
           <span id="kpi-equity-pct" class="muted">Total Equity: 100%</span>
           <span id="kpi-nw-delta" class="pill cyan">+0.0% vs start</span>
@@ -61,17 +89,26 @@
       </div>
 
       <div class="card kpi-card">
-        <div class="kpi-head"><span>NET CASH FLOW</span><span id="kpi-fi-pct" class="pill neutral">FI: 0%</span></div>
-        <div id="kpi-cashflow" class="kpi-value mono emerald">+$0/mo</div>
+        <div class="kpi-head"><span class="tip-label" data-tip="Total monthly rent collected minus operating expenses, property management fees, and mortgage payments. Reach $10,000/mo for Financial Independence.">NET CASH FLOW ⓘ</span><span id="kpi-fi-pct" class="pill neutral">FI: 0%</span></div>
+        <div class="kpi-val-row">
+          <div id="kpi-cashflow" class="kpi-value mono emerald">+$0/mo</div>
+          <button id="spark-kpi-cf" class="spark-btn kpi-spark" data-kpi-hist="cashFlow" title="Inspect Cash Flow History"></button>
+        </div>
         <div class="kpi-foot">
-          <span id="kpi-cap-sub" class="muted">Portfolio Cap: 0.0%</span>
+          <button id="btn-cap-hist" class="inline-hist-btn" data-kpi-hist="portfolioCap" title="Inspect Portfolio Cap Rate History">
+            <span id="kpi-cap-sub" class="muted">Portfolio Cap: 0.0%</span>
+            <span class="tiny-chart-ico">📈</span>
+          </button>
           <span id="kpi-goal-sub" class="muted">Goal: $10k/mo</span>
         </div>
       </div>
 
       <div class="card kpi-card">
-        <div class="kpi-head"><span>TOTAL DOORS</span></div>
-        <div id="kpi-doors" class="kpi-value mono">0</div>
+        <div class="kpi-head"><span class="tip-label" data-tip="Total rentable residential units across your owned properties, plus live occupancy rate.">TOTAL DOORS ⓘ</span></div>
+        <div class="kpi-val-row">
+          <div id="kpi-doors" class="kpi-value mono">0</div>
+          <button id="spark-kpi-doors" class="spark-btn kpi-spark" data-kpi-hist="doors" title="Inspect Doors History"></button>
+        </div>
         <div class="kpi-foot">
           <span id="kpi-occ" class="muted">Occupancy: —</span>
           <span id="kpi-prop-count" class="pill neutral">0 Properties</span>
@@ -138,6 +175,7 @@
           <div class="map-legend">
             <div class="legend-bar"></div>
             <span id="map-filter-hint" class="muted">Click any district to filter listings</span>
+            <button id="btn-district-hist" class="inline-hist-btn" title="View District Metric History">📈 History</button>
           </div>
         </section>
 
@@ -183,9 +221,10 @@
                 <tr>
                   <th>Property</th>
                   <th class="num">Units</th>
-                  <th class="num">Value</th>
-                  <th class="num">LTV</th>
-                  <th class="num">Cash Flow</th>
+                  <th class="num"><span class="tip-label" data-tip="Current market appraisal value and 24-month trend sparkline.">Value</span></th>
+                  <th class="num"><span class="tip-label" data-tip="Market Value minus remaining loan balance (your ownership stake) and trend sparkline.">Equity</span></th>
+                  <th class="num"><span class="tip-label" data-tip="Loan-to-Value ratio (Debt / Value). Dropping below ~68% unlocks a 75% LTV Cash-Out Refinance.">LTV</span></th>
+                  <th class="num"><span class="tip-label" data-tip="Net monthly income after vacancy, operating expenses, PM fee, and mortgage payment.">Cash Flow</span></th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -263,12 +302,12 @@
           <div class="uw-proforma">
             <h3>Live Pro-Forma Underwriting</h3>
             <div class="pf-rows">
-              <div class="pf-row"><span>Cash Required</span><strong id="pf-cash" class="mono">$0</strong></div>
+              <div class="pf-row"><span class="tip-label" data-tip="Total cash due at closing: down payment, closing costs (1.5-2.5%), and rehab (unless rolled into BRRRR bridge).">Cash Required ⓘ</span><strong id="pf-cash" class="mono">$0</strong></div>
               <div class="pf-row"><span>Loan Amount / Rate</span><strong id="pf-loan" class="mono">$0</strong></div>
-              <div class="pf-row"><span>Post-Rehab ARV</span><strong id="pf-arv" class="mono cyan">$0</strong></div>
-              <div class="pf-row"><span>Cap Rate</span><strong id="pf-cap" class="mono">0.0%</strong></div>
-              <div class="pf-row"><span>Cash-on-Cash Return</span><strong id="pf-coc" class="mono emerald">0.0%</strong></div>
-              <div class="pf-row"><span>DSCR</span><strong id="pf-dscr" class="mono">1.00x</strong></div>
+              <div class="pf-row"><span class="tip-label" data-tip="After-Repair Value: estimated appraised value once selected rehab completes.">Post-Rehab ARV ⓘ</span><strong id="pf-arv" class="mono cyan">$0</strong></div>
+              <div class="pf-row"><span class="tip-label" data-tip="Capitalization Rate = Annual Net Operating Income / Total Cost Basis (measures unlevered property yield).">Cap Rate ⓘ</span><strong id="pf-cap" class="mono">0.0%</strong></div>
+              <div class="pf-row"><span class="tip-label" data-tip="Cash-on-Cash Return = Annual Net Cash Flow / Total Cash Invested (measures return on your actual out-of-pocket cash).">Cash-on-Cash Return ⓘ</span><strong id="pf-coc" class="mono emerald">0.0%</strong></div>
+              <div class="pf-row"><span class="tip-label" data-tip="Debt-Service Coverage Ratio = Monthly NOI / Mortgage Payment. Above 1.25x is healthy; below 1.00x loses cash monthly.">DSCR ⓘ</span><strong id="pf-dscr" class="mono">1.00x</strong></div>
             </div>
             <div class="pf-cf-box">
               <span class="muted">Projected Monthly Cash Flow</span>
@@ -323,6 +362,81 @@
         <div class="mg-footer">
           <span id="mg-sell-info" class="muted mono"></span>
           <button id="mg-btn-sell" class="btn-danger">Sell Property</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graphical Metric History Inspector Modal -->
+    <div id="modal-history" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="hist-title">Metric History</h2>
+            <p id="hist-subtitle" class="muted"></p>
+          </div>
+          <button id="hist-close" class="icon-close">✕</button>
+        </div>
+        <div id="hist-chart-box" class="hist-chart-box"></div>
+        <div id="hist-stats" class="dd-stats"></div>
+        <div class="dd-table-wrap">
+          <table class="dd-table">
+            <thead><tr><th>Month</th><th class="num">Value</th><th class="num">MoM Δ</th></tr></thead>
+            <tbody id="hist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help & Glossary Modal -->
+    <div id="modal-help" class="modal-backdrop hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>Estate Desk — Field Guide &amp; Glossary</h2>
+            <p class="muted">How the controls, underwriting metrics, and real estate strategies work.</p>
+          </div>
+          <button id="help-close" class="icon-close">✕</button>
+        </div>
+
+        <div class="help-grid">
+          <div class="help-box">
+            <h4>Top Bar &amp; Macro Dropdowns</h4>
+            <ul>
+              <li><strong>30Y Mortgage ▾</strong>: Sets the interest rate on new 30Y fixed mortgages and refinances. Click to view rate history and MoM basis-point changes.</li>
+              <li><strong>Vacancy ▾</strong>: Citywide rental vacancy rate. Click for historical trend and per-district breakdown.</li>
+              <li><strong>Cycle ▾</strong>: Economy rotates through <em>Recovery → Expansion → Overheated → Rate Hike → Correction</em>. Sellers accept larger discounts during Rate Hikes and Corrections.</li>
+              <li><strong>PM: On / Off (Property Manager)</strong>: Costs <strong>8% of gross rent</strong>, but reduces vacancy by <strong>1.2 percentage points</strong> across all properties and lowers CapEx repair frequency (roof/HVAC) by <strong>22%</strong>.</li>
+            </ul>
+          </div>
+
+          <div class="help-box">
+            <h4>Financing &amp; BRRRR Strategy</h4>
+            <ul>
+              <li><strong>20% Fixed 30Y</strong>: Standard amortized 30-year mortgage. Every month pays down principal and builds equity.</li>
+              <li><strong>BRRRR Bridge Loan</strong>: Only 15% down and rolls rehab costs into an interest-only bridge loan (+2.25% rate spread). Finish the rehab to lift ARV, then click the property to <strong>Refinance at 75% LTV</strong> and pull your cash back out!</li>
+              <li><strong>All Cash</strong>: No mortgage debt, instant high cash flow, and +16% higher seller acceptance odds.</li>
+              <li><strong>Emergency Credit Line</strong>: If cash drops below $0 (e.g. a CapEx repair), a 12% APR line covers the shortfall automatically and repays from future surplus.</li>
+            </ul>
+          </div>
+
+          <div class="help-box">
+            <h4>Underwriting &amp; Portfolio Metrics</h4>
+            <ul>
+              <li><strong>Cap Rate</strong>: Annual Net Operating Income ÷ Total Cost Basis. Measures unlevered yield (higher in College Quarter / Industrial Fringe, lower in Suburbs).</li>
+              <li><strong>Cash-on-Cash (CoC)</strong>: Annual Net Cash Flow ÷ Cash Required. Measures return on your actual invested dollars.</li>
+              <li><strong>DSCR</strong>: NOI ÷ Debt Service. Lenders love ≥ 1.25×; below 1.00× means negative monthly cash flow.</li>
+              <li><strong>Equity &amp; LTV</strong>: Equity is Market Value − Loan Balance. LTV is Loan ÷ Value; once LTV drops or rehab finishes, the cyan <strong>Refi Ready</strong> badge appears.</li>
+            </ul>
+          </div>
+
+          <div class="help-box">
+            <h4>Districts &amp; Operations</h4>
+            <ul>
+              <li><strong>Metro Heatmap</strong>: Toggle Cap Rate, Vacancy, or Appreciation Growth. Click any district to filter Active Listings; cyan/amber dots mark your owned buildings.</li>
+              <li><strong>Rent Strategy</strong>: Click any owned property to switch between <em>Below Market (-5% rent, -2.2% vacancy)</em>, <em>Market Rate</em>, and <em>Aggressive (+8% rent, +4.5% vacancy)</em>.</li>
+              <li><strong>Milestones</strong>: Track progress toward 10+ Doors, $1M Net Worth, <strong>$10,000/mo Financial Independence</strong>, and $2.5M Tycoon.</li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>

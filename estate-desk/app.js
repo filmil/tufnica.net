@@ -14,11 +14,13 @@
   let chartRange = 36;
   let listingsSort = "cap";
 
-  // Active modal contexts
+  // Active modal & dropdown contexts
   let activeListingId = null;
   let uwFinancing = "fixed30";
   let uwRehab = "none";
   let activePropId = null;
+  let openDropdown = null; // "mortgage" | "vacancy" | "cycle" | null
+  let activeHistorySpec = null; // live descriptor for #modal-history
 
   const fmtMoney = (n) => {
     const sign = n < 0 ? "-" : "";
@@ -26,6 +28,54 @@
   };
   const fmtSignedMoney = (n) => `${n >= 0 ? "+" : "-"}$${Math.abs(Math.round(n)).toLocaleString()}`;
   const fmtPct = (n) => `${(n * 100).toFixed(1)}%`;
+
+  /**
+   * Build a crisp inline SVG sparkline string for KPI cards, portfolio cells, and dropdowns.
+   */
+  function buildSparklineSvg(values, opts) {
+    const o = opts || {};
+    const w = o.width || 66;
+    const h = o.height || 18;
+    const color = o.color || "#38bdf8";
+    const pad = 2.5;
+    const vals = values && values.length > 0 ? values : [0];
+    const pts = vals.length === 1 ? [vals[0], vals[0]] : vals;
+
+    let minV = Math.min(...pts);
+    let maxV = Math.max(...pts);
+    if (o.zeroLine) {
+      minV = Math.min(0, minV);
+      maxV = Math.max(0, maxV);
+    }
+    const span = maxV - minV;
+    const xFor = (i) => pad + (i / (pts.length - 1)) * (w - pad * 2);
+    const yFor = (v) => {
+      if (span < 1e-9) {
+        return h * 0.5;
+      }
+      return pad + (1 - (v - minV) / span) * (h - pad * 2);
+    };
+
+    const coords = pts.map((v, i) => `${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`);
+    const lastX = xFor(pts.length - 1).toFixed(1);
+    const lastY = yFor(pts[pts.length - 1]).toFixed(1);
+
+    let extra = "";
+    if (o.zeroLine && minV < 0 && maxV > 0) {
+      const zy = yFor(0).toFixed(1);
+      extra += `<line x1="${pad}" y1="${zy}" x2="${w - pad}" y2="${zy}" stroke="rgba(148,163,184,0.35)" stroke-dasharray="2,2" stroke-width="1"/>`;
+    }
+    if (o.area) {
+      const areaPts = `${pad},${(h - pad).toFixed(1)} ${coords.join(" ")} ${lastX},${(h - pad).toFixed(1)}`;
+      extra += `<polygon points="${areaPts}" fill="${color}" fill-opacity="0.14" />`;
+    }
+
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="spark-svg" aria-hidden="true">
+      ${extra}
+      <polyline points="${coords.join(" ")}" fill="none" stroke="${color}" stroke-width="${o.strokeWidth || 1.7}" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="${lastX}" cy="${lastY}" r="${o.dotRadius || 2.1}" fill="${color}" />
+    </svg>`;
+  }
 
   // District bounding centers in SVG (360x320) for placing owned-property pins
   const DIST_BOUNDS = {
@@ -56,6 +106,7 @@
 
   function renderAll() {
     renderTopAndKpis();
+    renderMacroDropdown();
     renderHeatmap();
     renderChart();
     renderPortfolio();
@@ -66,6 +117,9 @@
     }
     if (activePropId !== null) {
       renderManageModal();
+    }
+    if (activeHistorySpec !== null) {
+      renderHistoryModal();
     }
   }
 
@@ -133,6 +187,198 @@
     document.getElementById("kpi-prop-count").textContent = `${sum.propertyCount} ${sum.propertyCount === 1 ? "Property" : "Properties"}`;
 
     document.getElementById("milestones-count").textContent = `${state.unlockedMilestones.length} / ${Sim.MILESTONES.length} Milestones`;
+
+    // Render crisp mini sparklines inside all 4 KPI cards & top macro ticker!
+    const recent = state.history.slice(-36);
+    document.getElementById("spark-macro-rate").innerHTML = buildSparklineSvg(recent.map((h) => h.rate), { width: 34, height: 14, color: "#38bdf8", strokeWidth: 1.5, dotRadius: 1.6 });
+    document.getElementById("spark-macro-vac").innerHTML = buildSparklineSvg(recent.map((h) => h.vacancy !== undefined ? h.vacancy : state.macro.cityVacancy), { width: 34, height: 14, color: "#f59e0b", strokeWidth: 1.5, dotRadius: 1.6 });
+    document.getElementById("spark-macro-cycle").innerHTML = recent.slice(-12).map((h) => {
+      const p = (h.cyclePhase || state.macro.cyclePhase).replace(/\s+/g, "");
+      return `<span class="phase-seg phase-${p}"></span>`;
+    }).join("");
+
+    document.getElementById("spark-kpi-cash").innerHTML = buildSparklineSvg(recent.map((h) => h.cash), { width: 78, height: 24, color: "#94a3b8", area: true });
+    document.getElementById("spark-kpi-nw").innerHTML = buildSparklineSvg(recent.map((h) => h.netWorth), { width: 78, height: 24, color: "#38bdf8", area: true });
+    document.getElementById("spark-kpi-cf").innerHTML = buildSparklineSvg(recent.map((h) => h.cashFlow), { width: 78, height: 24, color: sum.monthlyCashFlow >= 0 ? "#10b981" : "#f43f5e", area: true, zeroLine: true });
+    document.getElementById("spark-kpi-doors").innerHTML = buildSparklineSvg(recent.map((h) => h.doors || 0), { width: 78, height: 24, color: "#a78bfa", area: true });
+  }
+
+  function renderHistoryModal() {
+    if (!activeHistorySpec) {
+      return;
+    }
+    const resolved = activeHistorySpec.resolve();
+    if (!resolved) {
+      activeHistorySpec = null;
+      document.getElementById("modal-history").classList.add("hidden");
+      return;
+    }
+    const { title, subtitle, points, color, fmt, zeroLine } = resolved;
+    const vals = points.map((pt) => pt.v);
+    const curV = vals[vals.length - 1] || 0;
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const avgV = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+
+    document.getElementById("hist-title").textContent = title;
+    document.getElementById("hist-subtitle").textContent = `${subtitle} · ${points.length} month(s) recorded`;
+    document.getElementById("hist-chart-box").innerHTML = buildSparklineSvg(vals, {
+      width: 540,
+      height: 150,
+      color,
+      area: true,
+      zeroLine: !!zeroLine,
+      strokeWidth: 2.6,
+      dotRadius: 3.6,
+    });
+    document.getElementById("hist-stats").innerHTML = `
+      <div class="dd-stat"><div class="k">Current</div><div class="v mono">${fmt(curV)}</div></div>
+      <div class="dd-stat"><div class="k">Min</div><div class="v mono">${fmt(minV)}</div></div>
+      <div class="dd-stat"><div class="k">Max</div><div class="v mono">${fmt(maxV)}</div></div>
+      <div class="dd-stat"><div class="k">Average</div><div class="v mono">${fmt(avgV)}</div></div>
+    `;
+    const rows = points.slice(-18).reverse().map((pt, i, arr) => {
+      const prev = arr[i + 1];
+      const delta = prev ? pt.v - prev.v : 0;
+      const cls = delta > 0 ? "emerald" : delta < 0 ? "red" : "muted";
+      const dStr = prev ? (delta >= 0 ? `+${fmt(delta)}` : fmt(delta)) : "—";
+      return `<tr><td class="mono muted">${pt.label}</td><td class="num mono bold">${fmt(pt.v)}</td><td class="num mono ${cls}">${dStr}</td></tr>`;
+    }).join("");
+    document.getElementById("hist-tbody").innerHTML = rows;
+  }
+
+  function openHistoryModal(resolverFn) {
+    activeHistorySpec = { resolve: resolverFn };
+    renderHistoryModal();
+    document.getElementById("modal-history").classList.remove("hidden");
+  }
+
+  function renderMacroDropdown() {
+    for (const key of ["mortgage", "vacancy", "cycle"]) {
+      const btn = document.getElementById(`btn-dd-${key}`);
+      const panel = document.getElementById(`dd-${key}`);
+      const isOpen = openDropdown === key;
+      btn.classList.toggle("open", isOpen);
+      btn.setAttribute("aria-expanded", String(isOpen));
+      panel.classList.toggle("hidden", !isOpen);
+    }
+    if (!openDropdown) {
+      return;
+    }
+
+    const hist = state.history;
+    const recent = hist.slice(-48);
+
+    if (openDropdown === "mortgage") {
+      const rates = recent.map((h) => h.rate);
+      const minR = Math.min(...rates);
+      const maxR = Math.max(...rates);
+      const avgR = rates.reduce((a, b) => a + b, 0) / Math.max(1, rates.length);
+      const rows = hist.slice(-12).reverse().map((h, i, arr) => {
+        const prev = arr[i + 1];
+        const bps = prev ? Math.round((h.rate - prev.rate) * 10000) : 0;
+        const cls = bps < 0 ? "emerald" : bps > 0 ? "red" : "muted";
+        const deltaStr = prev ? `${bps > 0 ? "+" : ""}${bps} bps` : "—";
+        return `<tr><td class="mono muted">${h.label}</td><td class="num mono bold">${(h.rate * 100).toFixed(2)}%</td><td class="num mono ${cls}">${deltaStr}</td></tr>`;
+      }).join("");
+
+      document.getElementById("dd-mortgage").innerHTML = `
+        <div class="dd-head">
+          <span class="dd-title">30-Year Fixed Rate History</span>
+          <span class="muted mono">${hist.length}m tracked</span>
+        </div>
+        <div class="dd-chart">${buildSparklineSvg(rates, { width: 266, height: 56, color: "#38bdf8", area: true, strokeWidth: 2, dotRadius: 3 })}</div>
+        <div class="dd-stats">
+          <div class="dd-stat"><div class="k">Now</div><div class="v mono">${(state.macro.mortgageRate * 100).toFixed(2)}%</div></div>
+          <div class="dd-stat"><div class="k">Min</div><div class="v mono emerald">${(minR * 100).toFixed(2)}%</div></div>
+          <div class="dd-stat"><div class="k">Max</div><div class="v mono red">${(maxR * 100).toFixed(2)}%</div></div>
+          <div class="dd-stat"><div class="k">Avg</div><div class="v mono">${(avgR * 100).toFixed(2)}%</div></div>
+        </div>
+        <div class="dd-table-wrap">
+          <table class="dd-table">
+            <thead><tr><th>Month</th><th class="num">30Y Rate</th><th class="num">MoM Δ</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    } else if (openDropdown === "vacancy") {
+      const vacs = recent.map((h) => h.vacancy !== undefined ? h.vacancy : state.macro.cityVacancy);
+      const minV = Math.min(...vacs);
+      const maxV = Math.max(...vacs);
+      const avgV = vacs.reduce((a, b) => a + b, 0) / Math.max(1, vacs.length);
+      const distBars = state.districts.map((d) => {
+        const wPct = Math.min(100, Math.round((d.currentVacancy / 0.12) * 100));
+        return `<div class="dd-dist-row"><span style="width:105px">${d.name}</span><div class="dd-dist-bar-wrap"><div class="dd-dist-bar" style="width:${wPct}%"></div></div><span class="mono" style="width:36px;text-align:right">${fmtPct(d.currentVacancy)}</span></div>`;
+      }).join("");
+      const rows = hist.slice(-10).reverse().map((h) => {
+        const v = h.vacancy !== undefined ? h.vacancy : state.macro.cityVacancy;
+        return `<tr><td class="mono muted">${h.label}</td><td class="num mono bold">${fmtPct(v)}</td><td class="num muted">${h.cyclePhase || state.macro.cyclePhase}</td></tr>`;
+      }).join("");
+
+      document.getElementById("dd-vacancy").innerHTML = `
+        <div class="dd-head">
+          <span class="dd-title">Citywide Vacancy History</span>
+          <span class="muted mono">${hist.length}m tracked</span>
+        </div>
+        <div class="dd-chart">${buildSparklineSvg(vacs, { width: 266, height: 54, color: "#f59e0b", area: true, strokeWidth: 2, dotRadius: 3 })}</div>
+        <div class="dd-stats">
+          <div class="dd-stat"><div class="k">Now</div><div class="v mono">${fmtPct(state.macro.cityVacancy)}</div></div>
+          <div class="dd-stat"><div class="k">Min</div><div class="v mono emerald">${fmtPct(minV)}</div></div>
+          <div class="dd-stat"><div class="k">Max</div><div class="v mono red">${fmtPct(maxV)}</div></div>
+          <div class="dd-stat"><div class="k">Avg</div><div class="v mono">${fmtPct(avgV)}</div></div>
+        </div>
+        <div class="dd-dist-list">${distBars}</div>
+        <div class="dd-table-wrap">
+          <table class="dd-table">
+            <thead><tr><th>Month</th><th class="num">Vacancy</th><th class="num">Cycle</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    } else if (openDropdown === "cycle") {
+      const phaseDescriptions = {
+        Recovery: "Rents stabilizing, rates easing, solid window to acquire value-add deals.",
+        Expansion: "Strong appreciation and low vacancy; sellers hold firm on asking price.",
+        Overheated: "High valuations and tighter cap rates; be cautious with high LTV leverage.",
+        "Rate Hike": "Rising borrowing costs cool demand; sellers start accepting discounts.",
+        Correction: "Higher vacancy and dipping values; cash reserves unlock distressed bargains.",
+      };
+      const stripHtml = recent.map((h) => {
+        const p = h.cyclePhase || state.macro.cyclePhase;
+        const cls = `phase-${p.replace(/\s+/g, "")}`;
+        return `<div class="phase-seg ${cls}" title="${h.label}: ${p}"></div>`;
+      }).join("");
+
+      // Extract phase transition checkpoints (always include start + every transition + latest)
+      const transitions = [];
+      for (let i = 0; i < hist.length; i++) {
+        const cur = hist[i].cyclePhase || state.macro.cyclePhase;
+        const prev = i > 0 ? (hist[i - 1].cyclePhase || state.macro.cyclePhase) : null;
+        if (i === 0 || cur !== prev || i === hist.length - 1) {
+          transitions.push(hist[i]);
+        }
+      }
+      const rows = transitions.slice(-12).reverse().map((h) => {
+        const p = h.cyclePhase || state.macro.cyclePhase;
+        const tone = p === "Expansion" || p === "Recovery" ? "emerald" : p === "Correction" ? "red" : "amber";
+        return `<tr><td class="mono muted">${h.label}</td><td class="bold ${tone}">${p}</td><td class="num mono">${(h.rate * 100).toFixed(2)}%</td><td class="num mono">${fmtPct(h.vacancy !== undefined ? h.vacancy : state.macro.cityVacancy)}</td></tr>`;
+      }).join("");
+
+      document.getElementById("dd-cycle").innerHTML = `
+        <div class="dd-head">
+          <span class="dd-title">Market Cycle Timeline</span>
+          <span class="pill cyan">${state.macro.cyclePhase}</span>
+        </div>
+        <div class="phase-strip">${stripHtml}</div>
+        <p class="hint-text">${phaseDescriptions[state.macro.cyclePhase] || ""}</p>
+        <div class="dd-table-wrap">
+          <table class="dd-table">
+            <thead><tr><th>Month</th><th>Phase</th><th class="num">30Y</th><th class="num">Vac</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
   }
 
   function renderHeatmap() {
@@ -306,14 +552,30 @@
     const tbody = document.getElementById("portfolio-tbody");
     tbody.innerHTML = "";
     if (state.portfolio.length === 0) {
-      tbody.innerHTML = `<tr class="empty-row"><td colspan="6">No properties owned yet. Click <strong>Underwrite →</strong> on an active listing to make your first acquisition.</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No properties owned yet. Click <strong>Underwrite →</strong> on an active listing to make your first acquisition.</td></tr>`;
       return;
     }
 
     for (const p of state.portfolio) {
       const tr = document.createElement("tr");
+      const equity = Math.round(p.value - p.loanBalance);
       const ltv = p.value > 0 ? p.loanBalance / p.value : 0;
+      const eqPct = p.value > 0 ? equity / p.value : 1;
       const refi = Sim.previewRefinance(state, p);
+      const ph = p.history && p.history.length > 0
+        ? p.history.slice(-24)
+        : [{ value: p.value, equity, ltv, cashFlow: p.lastMonthlyCashFlow }];
+
+      const valSpark = buildSparklineSvg(ph.map((s) => s.value), { width: 66, height: 18, color: "#cbd5e1", area: true });
+      const eqSpark = buildSparklineSvg(ph.map((s) => s.equity), { width: 66, height: 18, color: "#38bdf8", area: true });
+      const ltvSpark = buildSparklineSvg(ph.map((s) => s.ltv), { width: 66, height: 18, color: "#f59e0b", area: false });
+      const cfSpark = buildSparklineSvg(ph.map((s) => s.cashFlow), {
+        width: 66,
+        height: 18,
+        color: p.lastMonthlyCashFlow >= 0 ? "#10b981" : "#f43f5e",
+        area: true,
+        zeroLine: true,
+      });
 
       let statusHtml = `<span class="pill emerald">Leased</span>`;
       if (p.rehabMonthsLeft > 0) {
@@ -330,11 +592,58 @@
           <div class="muted">${p.districtName} · Cond ${Math.round(p.condition)}%</div>
         </td>
         <td class="num mono">${p.units}</td>
-        <td class="num mono bold">${fmtMoney(p.value)}</td>
-        <td class="num mono">${Math.round(ltv * 100)}%</td>
-        <td class="num mono bold ${p.lastMonthlyCashFlow >= 0 ? "emerald" : "red"}">${fmtSignedMoney(p.lastMonthlyCashFlow)}/mo</td>
+        <td class="num">
+          <div class="cell-metric">
+            <span class="mono bold">${fmtMoney(p.value)}</span>
+            <button class="spark-btn cell-spark" data-prop-hist="value" title="Inspect Value History">${valSpark}</button>
+          </div>
+        </td>
+        <td class="num">
+          <div class="cell-metric">
+            <span class="mono bold cyan">${fmtMoney(equity)} <span class="cell-sub">(${Math.round(eqPct * 100)}%)</span></span>
+            <button class="spark-btn cell-spark" data-prop-hist="equity" title="Inspect Equity History">${eqSpark}</button>
+          </div>
+        </td>
+        <td class="num">
+          <div class="cell-metric">
+            <span class="mono">${Math.round(ltv * 100)}%</span>
+            <button class="spark-btn cell-spark" data-prop-hist="ltv" title="Inspect LTV History">${ltvSpark}</button>
+          </div>
+        </td>
+        <td class="num">
+          <div class="cell-metric">
+            <span class="mono bold ${p.lastMonthlyCashFlow >= 0 ? "emerald" : "red"}">${fmtSignedMoney(p.lastMonthlyCashFlow)}/mo</span>
+            <button class="spark-btn cell-spark" data-prop-hist="cashFlow" title="Inspect Cash Flow History">${cfSpark}</button>
+          </div>
+        </td>
         <td>${statusHtml}</td>
       `;
+      tr.querySelectorAll("[data-prop-hist]").forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const metric = btn.dataset.propHist;
+          const propId = p.id;
+          openHistoryModal(() => {
+            const cur = state.portfolio.find((x) => x.id === propId);
+            if (!cur) return null;
+            const hist = cur.history || [];
+            const cfg = {
+              value: { label: "Market Value", color: "#cbd5e1", fmt: fmtMoney, zeroLine: false },
+              equity: { label: "Property Equity", color: "#38bdf8", fmt: fmtMoney, zeroLine: false },
+              ltv: { label: "Loan-to-Value (LTV)", color: "#f59e0b", fmt: fmtPct, zeroLine: false },
+              cashFlow: { label: "Monthly Cash Flow", color: "#10b981", fmt: (v) => `${fmtSignedMoney(v)}/mo`, zeroLine: true },
+            }[metric];
+            return {
+              title: `${cur.address} — ${cfg.label}`,
+              subtitle: `${cur.districtName} · ${cur.typeLabel} (${cur.units}u)`,
+              points: hist.map((h) => ({ label: h.label, v: h[metric] })),
+              color: cfg.color,
+              fmt: cfg.fmt,
+              zeroLine: cfg.zeroLine,
+            };
+          });
+        };
+      });
       tr.onclick = () => {
         activePropId = p.id;
         renderManageModal();
@@ -574,6 +883,99 @@
   }
 
   // ==================== EVENT LISTENERS ====================
+
+  document.querySelectorAll(".macro-trigger").forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.dd;
+      openDropdown = openDropdown === key ? null : key;
+      renderMacroDropdown();
+    };
+  });
+
+  document.addEventListener("click", (e) => {
+    if (openDropdown && !e.target.closest(".macro-item")) {
+      openDropdown = null;
+      renderMacroDropdown();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (openDropdown) {
+        openDropdown = null;
+        renderMacroDropdown();
+      }
+      activeHistorySpec = null;
+      document.getElementById("modal-history").classList.add("hidden");
+      document.getElementById("modal-help").classList.add("hidden");
+    }
+  });
+
+  // Clickable KPI & Cap Rate graphical history widgets
+  document.querySelectorAll("[data-kpi-hist]").forEach((btn) => {
+    btn.onclick = () => {
+      const field = btn.dataset.kpiHist;
+      const specs = {
+        cash: { title: "Available Cash History", subtitle: "Liquid reserves over time", color: "#94a3b8", fmt: fmtMoney, zeroLine: false },
+        netWorth: { title: "Total Net Worth History", subtitle: "Cash + property equity minus debt", color: "#38bdf8", fmt: fmtMoney, zeroLine: false },
+        cashFlow: { title: "Net Monthly Cash Flow History", subtitle: "Portfolio monthly passive income", color: "#10b981", fmt: (v) => `${fmtSignedMoney(v)}/mo`, zeroLine: true },
+        doors: { title: "Total Doors History", subtitle: "Owned residential units over time", color: "#a78bfa", fmt: (v) => `${Math.round(v)} units`, zeroLine: false },
+        portfolioCap: { title: "Portfolio Cap Rate History", subtitle: "Annualized NOI divided by portfolio value", color: "#f59e0b", fmt: fmtPct, zeroLine: false },
+      };
+      const cfg = specs[field];
+      if (!cfg) return;
+      openHistoryModal(() => ({
+        title: cfg.title,
+        subtitle: cfg.subtitle,
+        points: state.history.map((h) => ({ label: h.label, v: h[field] || 0 })),
+        color: cfg.color,
+        fmt: cfg.fmt,
+        zeroLine: cfg.zeroLine,
+      }));
+    };
+  });
+
+  document.getElementById("btn-district-hist").onclick = () => {
+    const distId = selectedDistrict || state.districts[0].id;
+    openHistoryModal(() => {
+      const d = state.districts.find((x) => x.id === distId) || state.districts[0];
+      const field = heatmapMetric === "vac" ? "vacancy" : heatmapMetric === "growth" ? "valueIndex" : "cap";
+      const label = heatmapMetric === "vac" ? "Vacancy Rate" : heatmapMetric === "growth" ? "Property Value Index" : "Market Cap Rate";
+      const fmt = heatmapMetric === "growth" ? (v) => `${(v * 100).toFixed(1)} idx` : fmtPct;
+      return {
+        title: `${d.name} — ${label}`,
+        subtitle: d.desc,
+        points: (d.history || []).map((h) => ({ label: h.label, v: h[field] })),
+        color: heatmapMetric === "vac" ? "#f59e0b" : "#10b981",
+        fmt,
+        zeroLine: false,
+      };
+    });
+  };
+
+  document.getElementById("hist-close").onclick = () => {
+    activeHistorySpec = null;
+    document.getElementById("modal-history").classList.add("hidden");
+  };
+  document.getElementById("modal-history").onclick = (e) => {
+    if (e.target.id === "modal-history") {
+      activeHistorySpec = null;
+      document.getElementById("modal-history").classList.add("hidden");
+    }
+  };
+
+  document.getElementById("btn-help").onclick = () => {
+    document.getElementById("modal-help").classList.remove("hidden");
+  };
+  document.getElementById("help-close").onclick = () => {
+    document.getElementById("modal-help").classList.add("hidden");
+  };
+  document.getElementById("modal-help").onclick = (e) => {
+    if (e.target.id === "modal-help") {
+      document.getElementById("modal-help").classList.add("hidden");
+    }
+  };
 
   document.querySelectorAll(".speed-btn").forEach((btn) => {
     btn.onclick = () => setSpeed(Number(btn.dataset.speed));
