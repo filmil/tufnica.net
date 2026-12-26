@@ -88,6 +88,48 @@
   let openDropdown = null; // "mortgage" | "vacancy" | "cycle" | null
   let activeHistorySpec = null; // live descriptor for #modal-history
   let perfHoverIdx = null; // hovered data index on main dual-axis Canvas chart
+  let butterFadeTimer = null;
+  let butterHideTimer = null;
+
+  function clearButterTimers() {
+    if (butterFadeTimer) { clearTimeout(butterFadeTimer); butterFadeTimer = null; }
+    if (butterHideTimer) { clearTimeout(butterHideTimer); butterHideTimer = null; }
+  }
+
+  function hideButterbar() {
+    clearButterTimers();
+    const el = document.getElementById("butterbar");
+    if (el) {
+      el.classList.add("hidden");
+      el.classList.remove("entering", "fading");
+    }
+  }
+
+  function scheduleButterFade() {
+    clearButterTimers();
+    const el = document.getElementById("butterbar");
+    if (!el || el.classList.contains("hidden")) return;
+    el.classList.remove("fading");
+    butterFadeTimer = setTimeout(() => {
+      el.classList.add("fading");
+      butterHideTimer = setTimeout(hideButterbar, 2250);
+    }, 4500);
+  }
+
+  function showButterbar(message) {
+    const el = document.getElementById("butterbar");
+    const msgEl = document.getElementById("butterbar-msg");
+    if (!el || !msgEl) return;
+    clearButterTimers();
+    msgEl.textContent = message;
+    el.classList.remove("hidden", "fading");
+    el.classList.add("entering");
+    // Trigger smooth slide/fade in on next frame
+    requestAnimationFrame(() => {
+      el.classList.remove("entering");
+      scheduleButterFade();
+    });
+  }
 
   const fmtMoney = (n) => {
     const sign = n < 0 ? "-" : "";
@@ -1371,6 +1413,10 @@
       persistState();
       closeUnderwriteModal();
       renderAll();
+      const prop = res.property;
+      const uw = res.underwriting;
+      const rehabNote = uw.rehabMonths > 0 ? ` · ${uw.rehabMonths}m rehab started` : ` · Est. ${fmtSignedMoney(uw.monthlyCashFlow)}/mo`;
+      showButterbar(`Deal Closed: ${prop.address} (${prop.typeLabel}) purchased for ${fmtMoney(uw.offerPrice)}${rehabNote}`);
     } else {
       persistState();
       const err = document.getElementById("uw-error");
@@ -1416,6 +1462,14 @@
       renderAll();
     }
   };
+
+  const butterEl = document.getElementById("butterbar");
+  document.getElementById("butterbar-close").onclick = hideButterbar;
+  butterEl.addEventListener("pointerenter", () => {
+    clearButterTimers();
+    butterEl.classList.remove("fading");
+  });
+  butterEl.addEventListener("pointerleave", scheduleButterFade);
 
   document.getElementById("theme-select").onchange = (e) => {
     applyTheme(e.target.value);

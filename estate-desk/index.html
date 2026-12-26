@@ -16,6 +16,13 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Purchase Success Butterbar -->
+  <div id="butterbar" class="butterbar hidden" role="status" aria-live="polite">
+    <span class="butterbar-icon">✓</span>
+    <span id="butterbar-msg" class="butterbar-msg"></span>
+    <button id="butterbar-close" class="butterbar-close" aria-label="Dismiss notification">✕</button>
+  </div>
+
   <div id="app">
     <!-- Top Macro & Control Bar -->
     <header class="topbar">
@@ -268,7 +275,7 @@
 
     <footer class="app-footer">
       <span>Estate Desk</span>
-      <span class="mono" id="app-version">v0.1.6</span>
+      <span class="mono" id="app-version">v0.1.7</span>
     </footer>
 
     <!-- Deal Underwriting & Offer Modal -->
