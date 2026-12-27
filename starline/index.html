@@ -2,6 +2,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="refresh" content="0; url=https://www.filmar.us/demos/starline/" />
+  <link rel="canonical" href="https://www.filmar.us/demos/starline/" />
+  <title>Starline Bastion has moved to www.filmar.us</title>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-ELPNHJ1ZCT"></script>
   <script>
@@ -10,161 +15,31 @@
     gtag("js", new Date());
     gtag("config", "G-ELPNHJ1ZCT");
   </script>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Starline Bastion — Space Squadron Shoot-'em-Up</title>
-  <link rel="stylesheet" href="style.css" />
+  <script>
+    window.location.replace("https://www.filmar.us/demos/starline/");
+  </script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #080c14;
+      color: #f1f5f9;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      text-align: center;
+    }
+    a { color: #38bdf8; }
+  </style>
 </head>
 <body>
-  <div id="app">
-    <div id="game-shell">
-      <canvas id="game-canvas"></canvas>
-
-      <!-- Top HUD -->
-      <header id="hud-top">
-        <div class="hud-pill hud-wave">
-          <span class="hud-label">SEC</span>
-          <span id="hud-wave-val" class="hud-val">1 / 10</span>
-        </div>
-        <div class="hud-pill hud-squad">
-          <span class="hud-icon">🚀</span>
-          <span id="hud-squad-val" class="hud-val">8</span>
-        </div>
-        <div class="hud-pill hud-gold">
-          <span class="hud-icon">🪙</span>
-          <span id="hud-gold-val" class="hud-val">50</span>
-        </div>
-        <div class="hud-pill hud-hp">
-          <span class="hud-icon">🛸</span>
-          <div class="hp-bar-wrap">
-            <div id="hud-hp-fill" class="hp-bar-fill"></div>
-          </div>
-          <span id="hud-hp-val" class="hud-val-sm">100</span>
-        </div>
-        <div class="hud-controls">
-          <button id="btn-speed" class="icon-btn" title="Game Speed (1x / 2x)">1×</button>
-          <button id="btn-pause" class="icon-btn" title="Pause (P)">⏸</button>
-          <button id="btn-mute" class="icon-btn" title="Toggle Rock Music & SFX (M)">🔊</button>
-        </div>
-      </header>
-
-      <!-- Sector progress bar -->
-      <div id="wave-progress-wrap">
-        <div id="wave-progress-fill"></div>
-        <span id="wave-banner-text"></span>
-      </div>
-
-      <!-- Boss HP Bar -->
-      <div id="boss-bar-wrap" class="hidden">
-        <div class="boss-header">
-          <span id="boss-name">CRIMSON MOTHERSHIP</span>
-          <span id="boss-hp-text">800 / 800</span>
-        </div>
-        <div class="boss-bar-bg">
-          <div id="boss-bar-fill"></div>
-        </div>
-      </div>
-
-      <!-- Bottom Ability & Orbital Platform Bar -->
-      <footer id="hud-bottom">
-        <button id="btn-barrage" class="ability-btn" title="Orbital Ion Barrage (Space)">
-          <span class="ability-key">SPACE</span>
-          <span class="ability-icon">☄️</span>
-          <span class="ability-name">Orbital</span>
-          <div id="barrage-cd" class="ability-cd-overlay"></div>
-        </button>
-        <div id="weapon-status" class="status-chip">
-          <span id="weapon-name">Pulse Lasers Mk.1</span>
-          <span id="weapon-dps" class="sub-stat">DPS: 0</span>
-        </div>
-        <button id="btn-towers" class="ability-btn tower-toggle-btn" title="Build Orbital Gun Pods (T)">
-          <span class="ability-key">T</span>
-          <span class="ability-icon">🛰️</span>
-          <span class="ability-name">Pods</span>
-          <span id="tower-badge" class="badge hidden">!</span>
-        </button>
-      </footer>
-
-      <!-- Orbital Defense Platform Drawer -->
-      <div id="tower-drawer" class="drawer hidden">
-        <div class="drawer-header">
-          <div>
-            <h3>Orbital Gun Pods</h3>
-            <p class="drawer-sub">Click a glowing hardpoint on the station rails, or build below.</p>
-          </div>
-          <button id="btn-close-towers" class="close-btn">✕</button>
-        </div>
-        <div id="tower-slots-list" class="tower-slots-list"></div>
-      </div>
-
-      <!-- Start Overlay -->
-      <div id="overlay-start" class="overlay">
-        <div class="modal modal-hero">
-          <div class="hero-badge">16-BIT ARCADE SHMUP · HARD ROCK OST</div>
-          <h1>STARLINE BASTION</h1>
-          <p class="hero-desc">
-            Lead your starfighter armada into deep space. Charge <strong>Warp Gates</strong> on the left,
-            shatter <strong>Shield Barriers &amp; Weapon Pods</strong> on the right, collect field
-            <strong>Weapon Cores</strong> across 10 tiers, and blast through heavily armored alien fleets.
-          </p>
-          <div class="controls-grid">
-            <div class="ctrl-item"><strong>Steer Fleet</strong><span>2D Mouse / Drag / WASD / Arrows</span></div>
-            <div class="ctrl-item"><strong>Orbital Barrage</strong><span>Spacebar or Click Button</span></div>
-            <div class="ctrl-item"><strong>Orbital Pods</strong><span>Click Rail Hardpoints or T</span></div>
-            <div class="ctrl-item"><strong>Rock Audio</strong><span>Electric Guitar &amp; Drums (M)</span></div>
-          </div>
-          <div class="mode-buttons">
-            <button id="btn-play-campaign" class="btn-primary">Launch Sortie (10 Sectors)</button>
-            <button id="btn-play-endless" class="btn-secondary">Endless Void Mode</button>
-          </div>
-          <div id="highscore-line" class="highscore-line"></div>
-        </div>
-      </div>
-
-      <!-- Between-Sector Upgrade Draft Overlay -->
-      <div id="overlay-upgrade" class="overlay hidden">
-        <div class="modal modal-upgrade">
-          <div class="modal-kicker">SECTOR CLEARED</div>
-          <h2 id="upgrade-title">Select Fleet Upgrade</h2>
-          <p id="upgrade-subtitle" class="modal-sub">Pick 1 permanent system upgrade, or deploy Orbital Gun Pods.</p>
-          <div id="upgrade-cards" class="upgrade-cards"></div>
-          <div class="upgrade-footer">
-            <button id="btn-upgrade-towers" class="btn-secondary">🛰️ Manage Orbital Pods (<span id="upgrade-gold-val">0</span>🪙)</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Pause Overlay -->
-      <div id="overlay-pause" class="overlay hidden">
-        <div class="modal modal-sm">
-          <h2>Paused</h2>
-          <p class="modal-sub">Squadron holding formation.</p>
-          <div class="stack-buttons">
-            <button id="btn-resume" class="btn-primary">Resume Sortie</button>
-            <button id="btn-restart-pause" class="btn-secondary">Restart Run</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Game Over / Victory Overlay -->
-      <div id="overlay-end" class="overlay hidden">
-        <div class="modal modal-sm">
-          <div id="end-badge" class="hero-badge">FLEET LOST</div>
-          <h2 id="end-title">Defense Line Breached</h2>
-          <p id="end-desc" class="modal-sub"></p>
-          <div id="end-stats" class="stats-grid"></div>
-          <div class="stack-buttons">
-            <button id="btn-continue-endless" class="btn-primary hidden">Continue into Endless Void</button>
-            <button id="btn-play-again" class="btn-primary">Launch Again</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script src="audio.js"></script>
-  <script src="sprites.js"></script>
-  <script src="sim.js"></script>
-  <script src="game.js"></script>
+  <main>
+    <h1>Starline Bastion has moved</h1>
+    <p>
+      Redirecting to
+      <a href="https://www.filmar.us/demos/starline/">https://www.filmar.us/demos/starline/</a>&hellip;
+    </p>
+  </main>
 </body>
 </html>
